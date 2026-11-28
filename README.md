@@ -17,7 +17,8 @@ A complete simulated aviation training environment in the browser:
 - **Test sign-off & certificates** — each course shows a visible checklist (all lessons, every module
   exam, two full-length timed practice exams at 80%+) and unlocks a printable certificate of completion
   and training record to show an instructor. Training completion only — never an FAA endorsement.
-- **Practice Test Center & Written Exams** — 700+ original questions, timed and study modes, flagging,
+- **Practice Test Center & Written Exams** — 600+ original practice questions (Private, Instrument,
+  Commercial, ATP, instructor and Part 107), timed and study modes, flagging,
   results by subject, saved questions, missed-question review and **smart review** (spaced repetition),
   plus a test-readiness estimate. **Oral Exam simulator**, **Mock Checkrides**.
 - **Study habits** — daily study goal, streaks, an evening reminder to keep a streak going, and an
