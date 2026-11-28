@@ -5,6 +5,7 @@
 import type { QuizQuestion } from "@/lib/content/types";
 import { PRIVATE_A } from "./private-a";
 import { PRIVATE_B } from "./private-b";
+import { PRIVATE_C } from "./private-c";
 import { INSTRUMENT } from "./instrument";
 import { INSTRUMENT_B } from "./instrument-b";
 import { COMMERCIAL, ATP } from "./commercial-atp";
@@ -16,6 +17,7 @@ export { EXAM_SUBJECTS, levelOf, type ExamSubject } from "./helpers";
 export const QUESTION_BANK: QuizQuestion[] = [
   ...PRIVATE_A,
   ...PRIVATE_B,
+  ...PRIVATE_C,
   ...INSTRUMENT,
   ...INSTRUMENT_B,
   ...COMMERCIAL,

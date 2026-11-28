@@ -905,7 +905,7 @@ export const REMOTE_PILOT: QuizQuestion[] = [
     "uag-065",
     "Weather",
     "mc",
-    "Which three conditions are necessary for a thunderstorm to form?",
+    "Before planning a drone flight on a summer afternoon, you check for the ingredients a thunderstorm needs. Which three conditions must all be present?",
     [
       "A stable lapse rate, high pressure, and light winds",
       "A temperature inversion, clear skies, and calm winds",

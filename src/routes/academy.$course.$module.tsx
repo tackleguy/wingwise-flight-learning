@@ -117,9 +117,16 @@ function ModulePage() {
   useEffect(() => {
     if (tab !== "lessons") return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       const el = e.target as HTMLElement | null;
       if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      // Leave arrow keys to sliders, tabs, radio groups and menus inside diagrams and exercises.
+      if (
+        el?.closest?.(
+          '[role="slider"],[role="tablist"],[role="radiogroup"],[role="menu"],[role="listbox"]',
+        )
+      )
+        return;
       if (e.key === "ArrowLeft" && n > 1) navigate({ search: { lesson: n - 1, tab: "lessons" } });
       if (e.key === "ArrowRight" && n < total)
         navigate({ search: { lesson: n + 1, tab: "lessons" } });
