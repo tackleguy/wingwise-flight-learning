@@ -169,7 +169,7 @@ function UasArt() {
           </g>
         ))}
       </g>
-      <g transform="translate(28 34)" fill="white">
+      <g transform="translate(48 104)" fill="white">
         <text fontFamily="var(--font-mono)" fontSize="11" opacity=".8">
           400 FT AGL
         </text>
