@@ -6,8 +6,10 @@ import type { QuizQuestion } from "@/lib/content/types";
 import { PRIVATE_A } from "./private-a";
 import { PRIVATE_B } from "./private-b";
 import { INSTRUMENT } from "./instrument";
+import { INSTRUMENT_B } from "./instrument-b";
 import { COMMERCIAL, ATP } from "./commercial-atp";
 import { FOI, FIA, FII } from "./instructor";
+import { REMOTE_PILOT } from "./remote-pilot";
 
 export { EXAM_SUBJECTS, levelOf, type ExamSubject } from "./helpers";
 
@@ -15,11 +17,13 @@ export const QUESTION_BANK: QuizQuestion[] = [
   ...PRIVATE_A,
   ...PRIVATE_B,
   ...INSTRUMENT,
+  ...INSTRUMENT_B,
   ...COMMERCIAL,
   ...ATP,
   ...FOI,
   ...FIA,
   ...FII,
+  ...REMOTE_PILOT,
 ];
 
 const BY_ID = new Map(QUESTION_BANK.map((q) => [q.id, q]));
@@ -37,6 +41,7 @@ export const LEVELS = {
   foi: "Fundamentals of Instructing",
   fia: "Flight Instructor — Airplane",
   fii: "Flight Instructor — Instrument",
+  uag: "Remote Pilot (Part 107)",
 } as const;
 
 export type LevelId = keyof typeof LEVELS;

@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { BookOpenCheck, ChevronRight, FileCheck2, Star, Timer } from "lucide-react";
 import { Meter, Notice, Page, PageHeader, Section } from "@/components/app/page";
 import { HistoryTable } from "@/components/exams/HistoryTable";
-import { WRITTEN_EXAMS, type ExamDef } from "@/lib/exams/catalog";
+import { WRITTEN_EXAMS, examPool, type ExamDef } from "@/lib/exams/catalog";
 import { READINESS_TONE, readinessFor } from "@/lib/exams/analytics";
 import { useHydrated, useStore, type ExamAttempt } from "@/lib/store";
 
@@ -66,9 +66,9 @@ function WrittenExams() {
         title="Unofficial study material — not actual FAA knowledge test questions."
         className="-mt-2 mb-6"
       >
-        These exams mirror the format of the FAA knowledge tests but use original SkyReady questions.
-        A passing practice score does not guarantee a passing FAA result, and does not satisfy any
-        FAA requirement or endorsement.
+        These exams mirror the format of the FAA knowledge tests but use original SkyReady
+        questions. A passing practice score does not guarantee a passing FAA result, and does not
+        satisfy any FAA requirement or endorsement.
       </Notice>
 
       <ul className="mb-8 divide-y border-y">
@@ -155,6 +155,12 @@ function ExamRow({
   recommended: boolean;
 }) {
   const r = readinessFor(attempts, def.id);
+  const stats = useStore((s) => s.questionStats);
+  const coverage = useMemo(() => {
+    const pool = examPool(def);
+    const seen = pool.filter((q) => stats[q.id]).length;
+    return seen ? { seen, poolSize: pool.length } : null;
+  }, [def, stats]);
   const capped = def.faa && def.faa.questions !== def.questionCount;
   const tone = READINESS_TONE[r.level];
   const last = attempts[0];
@@ -208,6 +214,11 @@ function ExamRow({
             <Meter value={r.estimate} />
           </>
         )}
+        {hydrated && coverage ? (
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            {coverage.seen}/{coverage.poolSize} questions practised
+          </p>
+        ) : null}
       </div>
       <div className="flex shrink-0 gap-2 pl-12 md:pl-0">
         <Link

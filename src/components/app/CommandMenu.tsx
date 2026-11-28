@@ -6,8 +6,12 @@ import { useEffect, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import {
   ArrowRight,
+  BookOpen,
+  Compass,
   CornerDownLeft,
+  Drone,
   FileCheck2,
+  Repeat2,
   Globe2,
   Plane,
   PlaneLanding,
@@ -28,6 +32,7 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { buildHref } from "@/components/app/xlink";
 import { NAV } from "@/lib/nav";
+import { lessonIndex } from "@/lib/learning";
 import { cn } from "@/lib/utils";
 
 interface Action {
@@ -68,6 +73,31 @@ const ACTIONS: Action[] = [
   },
   { label: "Practise radio calls", hint: "ATC scenarios", icon: Radio, path: "/atc" },
   {
+    label: "Private Pilot ground school",
+    hint: "VFR course · PAR written",
+    icon: BookOpen,
+    path: "/vfr",
+  },
+  {
+    label: "Instrument Rating ground school",
+    hint: "IFR course · IRA written",
+    icon: Compass,
+    path: "/ifr",
+  },
+  {
+    label: "Part 107 drone course",
+    hint: "Remote pilot · UAG test",
+    icon: Drone,
+    path: "/uas",
+  },
+  {
+    label: "Smart review",
+    hint: "Spaced repetition of questions due today",
+    icon: Repeat2,
+    path: "/exam/review",
+    search: { mode: "study", review: "smart", count: "20" },
+  },
+  {
     label: "Take a practice exam",
     hint: "Graded, with explanations",
     icon: FileCheck2,
@@ -96,6 +126,7 @@ function ItemIcon({ icon: Icon }: { icon: LucideIcon }) {
 
 export function CommandMenu() {
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const router = useRouter();
   const mac = useIsMac();
 
@@ -112,6 +143,7 @@ export function CommandMenu() {
 
   const go = (path: string, search?: Record<string, string>) => {
     setOpen(false);
+    setQuery("");
     void router.navigate({ href: buildHref(path, search ?? {}) });
   };
 
@@ -144,7 +176,11 @@ export function CommandMenu() {
             Jump to any page or start a common flight.
           </DialogDescription>
           <Command className="bg-transparent [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:pb-1.5 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:tracking-[0.16em] [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group]]:px-2 [&_[cmdk-input-wrapper]]:px-4 [&_[cmdk-input-wrapper]_svg]:size-[18px] [&_[cmdk-input-wrapper]_svg]:text-primary [&_[cmdk-input-wrapper]_svg]:opacity-100 [&_[cmdk-input]]:h-14 [&_[cmdk-input]]:text-[15px]">
-            <CommandInput placeholder="Where do you want to go?" />
+            <CommandInput
+              placeholder="Search pages and lessons…"
+              value={query}
+              onValueChange={setQuery}
+            />
             <CommandList className="max-h-[min(60vh,440px)] pb-2">
               <CommandEmpty>
                 <span className="text-muted-foreground">No matching page.</span>
@@ -187,6 +223,7 @@ export function CommandMenu() {
                   ))}
                 </CommandGroup>
               ))}
+              {query.trim().length >= 2 ? <LessonResults onGo={go} /> : null}
             </CommandList>
             <div
               className={cn(
@@ -210,5 +247,35 @@ export function CommandMenu() {
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+/** Every ground-school lesson, searchable by title, module and course (shown once you type). */
+function LessonResults({
+  onGo,
+}: {
+  onGo: (path: string, search?: Record<string, string>) => void;
+}) {
+  const lessons = lessonIndex();
+  return (
+    <CommandGroup heading="Lessons">
+      {lessons.map(({ course, mod, lesson, n }) => (
+        <CommandItem
+          key={lesson.id}
+          value={`lesson ${lesson.title} ${mod.title} ${course.title}`}
+          onSelect={() => onGo(`/academy/${course.id}/${mod.id}`, { lesson: String(n) })}
+          className={itemCls}
+        >
+          <ItemIcon icon={BookOpen} />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-medium">{lesson.title}</span>
+            <span className="block truncate text-xs text-muted-foreground">
+              {course.title} · {mod.title}
+            </span>
+          </span>
+          <ArrowRight className="size-4 -translate-x-1 text-primary opacity-0 transition-all duration-300 group-data-[selected=true]:translate-x-0 group-data-[selected=true]:opacity-100" />
+        </CommandItem>
+      ))}
+    </CommandGroup>
   );
 }

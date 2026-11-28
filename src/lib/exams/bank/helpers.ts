@@ -8,6 +8,7 @@
  * Id prefixes identify the certificate level a question was written for:
  *   par- private · ira- instrument · cax- commercial · atm- ATP
  *   foi- fundamentals of instructing · fia- flight instructor (airplane) · fii- CFII
+ *   uag- remote pilot (Part 107 small UAS)
  */
 import type { QuizQuestion } from "@/lib/content/types";
 
@@ -32,6 +33,7 @@ export const EXAM_SUBJECTS = [
   "Fundamentals of Instructing",
   "Emergency Procedures",
   "Night Operations",
+  "UAS Operations",
 ] as const;
 
 export type ExamSubject = (typeof EXAM_SUBJECTS)[number];

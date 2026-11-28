@@ -1,0 +1,23 @@
+{
+  "name": "SkyReady Flight Training",
+  "short_name": "SkyReady",
+  "description": "Ground school, practice exams, flight simulator and ATC practice — get sky-ready before you leave the ground.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0c1424",
+  "theme_color": "#0c1424",
+  "categories": ["education", "navigation"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "My Courses", "url": "/courses", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Smart review", "url": "/exam/review?mode=study&review=smart&count=20", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Practice tests", "url": "/practice-tests", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

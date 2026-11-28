@@ -1012,7 +1012,11 @@ function NotificationsSection({ settings }: { settings: Settings }) {
           onChange={(v) => setN("achievementToasts", v)}
         />
       </Row>
-      <Row label="Study reminders" htmlFor="rem">
+      <Row
+        label="Study reminders"
+        htmlFor="rem"
+        hint="An evening nudge in the app when your study streak needs today's session."
+      >
         <Toggle id="rem" checked={n.studyReminders} onChange={(v) => setN("studyReminders", v)} />
       </Row>
     </Card>

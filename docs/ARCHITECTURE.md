@@ -11,7 +11,9 @@ SkyReady is a TanStack Start (React 19 + TypeScript) application styled with Tai
 | Training record (progress store)            | `src/lib/store.ts`                                                |
 | Metrics & achievements                      | `src/lib/metrics.ts`, `src/lib/achievements.ts`                   |
 | Aviation data (airports, navaids, aircraft) | `src/lib/data/*`                                                  |
-| Ground-school content                       | `src/lib/content/*`                                               |
+| Ground-school content                       | `src/lib/content/*` (VFR, IFR, UAS / Part 107)                    |
+| Learning logic (progress, resume, sign-off, readiness, streaks, spaced review) | `src/lib/learning.ts` |
+| Course hub, course pages, lesson player, certificate | `src/routes/courses.tsx`, `src/components/academy/*`, `src/routes/academy.$course.$module.tsx`, `src/routes/certificate.$course.tsx` |
 | Question bank & exam catalog                | `src/lib/exams/*`                                                 |
 | Oral exam & checkride logic                 | `src/lib/oral/*`, `src/lib/checkride/*`                           |
 | ATC engine & phraseology evaluation         | `src/lib/atc/*`                                                   |
@@ -66,6 +68,28 @@ tumbles and breaks into pieces — see `flightsim/docs/notes/crash.md`.
 
 Headless tests: `bunx vitest run src/sim/sim.test.ts`.
 
+## Learning experience
+
+- **Courses** (`src/lib/content`): `vfr`, `ifr` and `uas` (Part 107). Catalogue metadata — the FAA test
+  each course prepares for, whether that test needs an instructor endorsement — is `COURSE_META` in
+  `src/lib/learning.ts`.
+- **Resume:** the lesson player records the last lesson opened per course (`lastLesson`);
+  `resumeTarget()` returns it if unfinished, else the next unfinished lesson.
+- **Sign-off checklist:** `signoffStatus()` — all lessons complete, every module exam at 70%+, and two
+  full-length *timed* practice exams for the course's test at 80%+. When met, `/certificate/$course`
+  unlocks a printable certificate of completion and training record (training completion only).
+- **Per-question history:** every answered question (practice tests, written exams, module exams,
+  inline knowledge checks) updates `questionStats` with a Leitner box (0–5). `smartReview()` builds
+  sessions from due questions first (intervals 0/1/3/7/14/30 days), then unseen ones. Reviews run on
+  the `review` exam (`/exam/review?review=smart|saved|missed`), which can draw from the whole bank;
+  the airplane topic tests and the custom quiz never include Part 107 (`uag-`) questions.
+- **Study time & streaks:** actions add estimated minutes to `studyMinutes` (per local day). Streaks
+  use the same active days as the achievements (`activityDays()` in `metrics.ts`); the daily goal is
+  `settings.training.dailyGoalMin`. With "Study reminders" on, `useStudyReminder()` shows one evening
+  in-app nudge when a streak is at risk.
+- **Phones:** `MobileTabBar` (Home, Courses, Test prep, Fly, More) below `md`; hidden on full-screen
+  routes (simulator, exams). `public/manifest.webmanifest` makes the site installable.
+
 ## Persistence
 
 Progress is stored in the browser (localStorage) through `src/lib/store.ts`, with JSON export/import in
@@ -89,6 +113,9 @@ Postgres backend (Lovable Cloud) without changing the UI.
 | `atc_sessions` / `atc_transcripts` | `id`, `user_id`, `scenario_id`, `airport`, `difficulty`, `engine`, `score`, `breakdown jsonb`, `transcript jsonb`, `created_at`                                                                                            |
 | `oral_attempts`                    | `id`, `user_id`, `level`, `track_id`, `score`, `items jsonb`, `created_at`                                                                                                                                                 |
 | `checkride_attempts`               | `id`, `user_id`, `track_id`, `stages jsonb`, `overall`, `passed`, `completed`, `created_at`                                                                                                                                |
+| `lesson_notes` / `lesson_bookmarks` | `user_id`, `lesson_id`, `text`, `updated_at`                                                                                                                                                                          |
+| `question_stats`                   | `user_id`, `question_id`, `seen`, `correct`, `box`, `last_answered_at`, `last_correct` (spaced review)                                                                                                                     |
+| `saved_questions`                  | `user_id`, `question_id`, `saved_at`                                                                                                                                                                                       |
 | `achievements_unlocked`            | `user_id`, `achievement_id`, `unlocked_at`                                                                                                                                                                                 |
 | `flight_plans`                     | `id`, `user_id`, `rules`, `aircraft_id`, `departure`, `destination`, `alternate`, `route text[]`, `cruise_alt_ft`, `cruise_ktas`, `wind`, `fuel_gal`, `departure_time`                                                     |
 | `certificates_of_completion`       | `id`, `user_id`, `track_id`, `checkride_id`, `issued_at` (training completion only — not FAA credentials)                                                                                                                  |
