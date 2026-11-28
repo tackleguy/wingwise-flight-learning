@@ -17,6 +17,7 @@ import { Route as AtcRouteImport } from './routes/atc'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AvionicsRouteImport } from './routes/avionics'
 import { Route as CheckridesRouteImport } from './routes/checkrides'
+import { Route as CoursesRouteImport } from './routes/courses'
 import { Route as FlightgearRouteImport } from './routes/flightgear'
 import { Route as IfrRouteImport } from './routes/ifr'
 import { Route as InstructorRouteImport } from './routes/instructor'
@@ -29,6 +30,7 @@ import { Route as PracticeTestsRouteImport } from './routes/practice-tests'
 import { Route as ProgressRouteImport } from './routes/progress'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SimulatorRouteImport } from './routes/simulator'
+import { Route as UasRouteImport } from './routes/uas'
 import { Route as VfrRouteImport } from './routes/vfr'
 import { Route as WeatherRouteImport } from './routes/weather'
 import { Route as WrittenExamsRouteImport } from './routes/written-exams'
@@ -37,6 +39,7 @@ import { Route as AircraftIndexRouteImport } from './routes/aircraft.index'
 import { Route as AircraftIdRouteImport } from './routes/aircraft.$id'
 import { Route as AirportsIndexRouteImport } from './routes/airports.index'
 import { Route as AirportsIcaoRouteImport } from './routes/airports.$icao'
+import { Route as CertificateCourseRouteImport } from './routes/certificate.$course'
 import { Route as CockpitsIndexRouteImport } from './routes/cockpits.index'
 import { Route as CockpitsIdRouteImport } from './routes/cockpits.$id'
 import { Route as ExamExamIdRouteImport } from './routes/exam.$examId'
@@ -81,6 +84,11 @@ const AvionicsRoute = AvionicsRouteImport.update({
 const CheckridesRoute = CheckridesRouteImport.update({
   id: '/checkrides',
   path: '/checkrides',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CoursesRoute = CoursesRouteImport.update({
+  id: '/courses',
+  path: '/courses',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FlightgearRoute = FlightgearRouteImport.update({
@@ -143,6 +151,11 @@ const SimulatorRoute = SimulatorRouteImport.update({
   path: '/simulator',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UasRoute = UasRouteImport.update({
+  id: '/uas',
+  path: '/uas',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VfrRoute = VfrRouteImport.update({
   id: '/vfr',
   path: '/vfr',
@@ -181,6 +194,11 @@ const AirportsIndexRoute = AirportsIndexRouteImport.update({
 const AirportsIcaoRoute = AirportsIcaoRouteImport.update({
   id: '/airports/$icao',
   path: '/airports/$icao',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CertificateCourseRoute = CertificateCourseRouteImport.update({
+  id: '/certificate/$course',
+  path: '/certificate/$course',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CockpitsIndexRoute = CockpitsIndexRouteImport.update({
@@ -222,6 +240,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/avionics': typeof AvionicsRoute
   '/checkrides': typeof CheckridesRoute
+  '/courses': typeof CoursesRoute
   '/flightgear': typeof FlightgearRoute
   '/ifr': typeof IfrRoute
   '/instructor': typeof InstructorRoute
@@ -234,12 +253,14 @@ export interface FileRoutesByFullPath {
   '/progress': typeof ProgressRoute
   '/settings': typeof SettingsRoute
   '/simulator': typeof SimulatorRoute
+  '/uas': typeof UasRoute
   '/vfr': typeof VfrRoute
   '/weather': typeof WeatherRoute
   '/written-exams': typeof WrittenExamsRoute
   '/setup': typeof AuthenticatedSetupRoute
   '/aircraft/$id': typeof AircraftIdRoute
   '/airports/$icao': typeof AirportsIcaoRoute
+  '/certificate/$course': typeof CertificateCourseRoute
   '/cockpits/$id': typeof CockpitsIdRoute
   '/exam/$examId': typeof ExamExamIdRoute
   '/training/$track': typeof TrainingTrackRoute
@@ -257,6 +278,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/avionics': typeof AvionicsRoute
   '/checkrides': typeof CheckridesRoute
+  '/courses': typeof CoursesRoute
   '/flightgear': typeof FlightgearRoute
   '/ifr': typeof IfrRoute
   '/instructor': typeof InstructorRoute
@@ -269,12 +291,14 @@ export interface FileRoutesByTo {
   '/progress': typeof ProgressRoute
   '/settings': typeof SettingsRoute
   '/simulator': typeof SimulatorRoute
+  '/uas': typeof UasRoute
   '/vfr': typeof VfrRoute
   '/weather': typeof WeatherRoute
   '/written-exams': typeof WrittenExamsRoute
   '/setup': typeof AuthenticatedSetupRoute
   '/aircraft/$id': typeof AircraftIdRoute
   '/airports/$icao': typeof AirportsIcaoRoute
+  '/certificate/$course': typeof CertificateCourseRoute
   '/cockpits/$id': typeof CockpitsIdRoute
   '/exam/$examId': typeof ExamExamIdRoute
   '/training/$track': typeof TrainingTrackRoute
@@ -294,6 +318,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/avionics': typeof AvionicsRoute
   '/checkrides': typeof CheckridesRoute
+  '/courses': typeof CoursesRoute
   '/flightgear': typeof FlightgearRoute
   '/ifr': typeof IfrRoute
   '/instructor': typeof InstructorRoute
@@ -306,12 +331,14 @@ export interface FileRoutesById {
   '/progress': typeof ProgressRoute
   '/settings': typeof SettingsRoute
   '/simulator': typeof SimulatorRoute
+  '/uas': typeof UasRoute
   '/vfr': typeof VfrRoute
   '/weather': typeof WeatherRoute
   '/written-exams': typeof WrittenExamsRoute
   '/_authenticated/setup': typeof AuthenticatedSetupRoute
   '/aircraft/$id': typeof AircraftIdRoute
   '/airports/$icao': typeof AirportsIcaoRoute
+  '/certificate/$course': typeof CertificateCourseRoute
   '/cockpits/$id': typeof CockpitsIdRoute
   '/exam/$examId': typeof ExamExamIdRoute
   '/training/$track': typeof TrainingTrackRoute
@@ -331,6 +358,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/avionics'
     | '/checkrides'
+    | '/courses'
     | '/flightgear'
     | '/ifr'
     | '/instructor'
@@ -343,12 +371,14 @@ export interface FileRouteTypes {
     | '/progress'
     | '/settings'
     | '/simulator'
+    | '/uas'
     | '/vfr'
     | '/weather'
     | '/written-exams'
     | '/setup'
     | '/aircraft/$id'
     | '/airports/$icao'
+    | '/certificate/$course'
     | '/cockpits/$id'
     | '/exam/$examId'
     | '/training/$track'
@@ -366,6 +396,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/avionics'
     | '/checkrides'
+    | '/courses'
     | '/flightgear'
     | '/ifr'
     | '/instructor'
@@ -378,12 +409,14 @@ export interface FileRouteTypes {
     | '/progress'
     | '/settings'
     | '/simulator'
+    | '/uas'
     | '/vfr'
     | '/weather'
     | '/written-exams'
     | '/setup'
     | '/aircraft/$id'
     | '/airports/$icao'
+    | '/certificate/$course'
     | '/cockpits/$id'
     | '/exam/$examId'
     | '/training/$track'
@@ -402,6 +435,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/avionics'
     | '/checkrides'
+    | '/courses'
     | '/flightgear'
     | '/ifr'
     | '/instructor'
@@ -414,12 +448,14 @@ export interface FileRouteTypes {
     | '/progress'
     | '/settings'
     | '/simulator'
+    | '/uas'
     | '/vfr'
     | '/weather'
     | '/written-exams'
     | '/_authenticated/setup'
     | '/aircraft/$id'
     | '/airports/$icao'
+    | '/certificate/$course'
     | '/cockpits/$id'
     | '/exam/$examId'
     | '/training/$track'
@@ -439,6 +475,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   AvionicsRoute: typeof AvionicsRoute
   CheckridesRoute: typeof CheckridesRoute
+  CoursesRoute: typeof CoursesRoute
   FlightgearRoute: typeof FlightgearRoute
   IfrRoute: typeof IfrRoute
   InstructorRoute: typeof InstructorRoute
@@ -451,11 +488,13 @@ export interface RootRouteChildren {
   ProgressRoute: typeof ProgressRoute
   SettingsRoute: typeof SettingsRoute
   SimulatorRoute: typeof SimulatorRoute
+  UasRoute: typeof UasRoute
   VfrRoute: typeof VfrRoute
   WeatherRoute: typeof WeatherRoute
   WrittenExamsRoute: typeof WrittenExamsRoute
   AircraftIdRoute: typeof AircraftIdRoute
   AirportsIcaoRoute: typeof AirportsIcaoRoute
+  CertificateCourseRoute: typeof CertificateCourseRoute
   CockpitsIdRoute: typeof CockpitsIdRoute
   ExamExamIdRoute: typeof ExamExamIdRoute
   TrainingTrackRoute: typeof TrainingTrackRoute
@@ -522,6 +561,13 @@ declare module '@tanstack/react-router' {
       path: '/checkrides'
       fullPath: '/checkrides'
       preLoaderRoute: typeof CheckridesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/courses': {
+      id: '/courses'
+      path: '/courses'
+      fullPath: '/courses'
+      preLoaderRoute: typeof CoursesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/flightgear': {
@@ -608,6 +654,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SimulatorRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/uas': {
+      id: '/uas'
+      path: '/uas'
+      fullPath: '/uas'
+      preLoaderRoute: typeof UasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/vfr': {
       id: '/vfr'
       path: '/vfr'
@@ -662,6 +715,13 @@ declare module '@tanstack/react-router' {
       path: '/airports/$icao'
       fullPath: '/airports/$icao'
       preLoaderRoute: typeof AirportsIcaoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/certificate/$course': {
+      id: '/certificate/$course'
+      path: '/certificate/$course'
+      fullPath: '/certificate/$course'
+      preLoaderRoute: typeof CertificateCourseRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/cockpits/': {
@@ -729,6 +789,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   AvionicsRoute: AvionicsRoute,
   CheckridesRoute: CheckridesRoute,
+  CoursesRoute: CoursesRoute,
   FlightgearRoute: FlightgearRoute,
   IfrRoute: IfrRoute,
   InstructorRoute: InstructorRoute,
@@ -741,11 +802,13 @@ const rootRouteChildren: RootRouteChildren = {
   ProgressRoute: ProgressRoute,
   SettingsRoute: SettingsRoute,
   SimulatorRoute: SimulatorRoute,
+  UasRoute: UasRoute,
   VfrRoute: VfrRoute,
   WeatherRoute: WeatherRoute,
   WrittenExamsRoute: WrittenExamsRoute,
   AircraftIdRoute: AircraftIdRoute,
   AirportsIcaoRoute: AirportsIcaoRoute,
+  CertificateCourseRoute: CertificateCourseRoute,
   CockpitsIdRoute: CockpitsIdRoute,
   ExamExamIdRoute: ExamExamIdRoute,
   TrainingTrackRoute: TrainingTrackRoute,

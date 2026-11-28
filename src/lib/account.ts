@@ -46,16 +46,42 @@ export type HourKey = (typeof HOUR_FIELDS)[number]["key"];
 export type Hours = Partial<Record<HourKey, number>>;
 
 export const FOCUS_AREAS = [
-  { id: "flight-deck", label: "Flight deck & avionics", to: "/avionics", blurb: "Instruments, G1000, panel scans" },
+  {
+    id: "flight-deck",
+    label: "Flight deck & avionics",
+    to: "/avionics",
+    blurb: "Instruments, G1000, panel scans",
+  },
   { id: "weather", label: "Weather", to: "/weather", blurb: "METARs, TAFs, hazards, go/no-go" },
   { id: "radio", label: "Radio & ATC", to: "/atc", blurb: "Phraseology and practice calls" },
   { id: "navigation", label: "Navigation", to: "/navigation", blurb: "Charts, VORs, airspace" },
-  { id: "planning", label: "Flight planning", to: "/planner", blurb: "Routes, fuel, weight & balance" },
+  {
+    id: "planning",
+    label: "Flight planning",
+    to: "/planner",
+    blurb: "Routes, fuel, weight & balance",
+  },
   { id: "written", label: "Written exam", to: "/written-exams", blurb: "FAA knowledge test prep" },
-  { id: "checkride", label: "Checkride & oral", to: "/checkrides", blurb: "Mock checkrides and oral exam" },
+  {
+    id: "checkride",
+    label: "Checkride & oral",
+    to: "/checkrides",
+    blurb: "Mock checkrides and oral exam",
+  },
   { id: "vfr", label: "VFR maneuvers", to: "/vfr", blurb: "Stalls, steep turns, landings" },
   { id: "ifr", label: "Instrument flying", to: "/ifr", blurb: "Approaches, holds, IFR procedures" },
-  { id: "simulator", label: "Simulator practice", to: "/simulator", blurb: "Fly scenarios in the browser" },
+  {
+    id: "simulator",
+    label: "Simulator practice",
+    to: "/simulator",
+    blurb: "Fly scenarios in the browser",
+  },
+  {
+    id: "part107",
+    label: "Part 107 drone",
+    to: "/uas",
+    blurb: "Remote pilot certificate (UAG test)",
+  },
 ] as const;
 export type FocusId = (typeof FOCUS_AREAS)[number]["id"];
 

@@ -87,7 +87,8 @@ export type Subject =
   | "IFR Procedures"
   | "Instrument Approaches"
   | "Emergency Procedures"
-  | "Night Operations";
+  | "Night Operations"
+  | "UAS Operations";
 
 /** A question whose subject is restricted to the reporting subject list. */
 export type Q = Omit<QuizQuestion, "subject"> & { subject: Subject };

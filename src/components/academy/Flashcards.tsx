@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Check, RotateCcw, Shuffle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState, Meter } from "@/components/app/page";
@@ -11,6 +11,7 @@ export function Flashcards({ cards }: { cards: Flashcard[] }) {
   const known = useStore((s) => s.flashcardsKnown);
   const [filter, setFilter] = useState<"all" | "unknown">("all");
   const [flipped, setFlipped] = useState<Record<string, boolean>>({});
+  const seenRef = useRef(new Set<string>());
   const [order, setOrder] = useState<string[] | null>(null);
 
   const knownCount = cards.filter((c) => known[c.id]).length;
@@ -79,7 +80,14 @@ export function Flashcards({ cards }: { cards: Flashcard[] }) {
               <div key={c.id} className="flex flex-col">
                 <button
                   type="button"
-                  onClick={() => setFlipped((f) => ({ ...f, [c.id]: !f[c.id] }))}
+                  onClick={() => {
+                    // Count a little study time the first time each card is turned over.
+                    if (!seenRef.current.has(c.id)) {
+                      seenRef.current.add(c.id);
+                      actions.logStudyTime(0.5);
+                    }
+                    setFlipped((f) => ({ ...f, [c.id]: !f[c.id] }));
+                  }}
                   className="group text-left"
                   style={{ perspective: "1000px" }}
                   aria-label={isFlipped ? "Show question" : "Show answer"}

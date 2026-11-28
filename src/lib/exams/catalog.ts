@@ -75,14 +75,26 @@ function written(
   };
 }
 
+/** Part 107 (drone) questions are kept out of the airplane topic tests and custom quiz. */
+const isUas = (q: QuizQuestion) => q.id.startsWith("uag-");
+
 function topic(
-  d: Omit<ExamDef, "category" | "passPct" | "questionCount"> & { questionCount: number },
+  d: Omit<ExamDef, "category" | "passPct" | "questionCount"> & {
+    questionCount: number;
+    /** true for the drone (Part 107) topic tests, which draw only uag- questions */
+    uas?: boolean;
+  },
 ): ExamDef {
+  const { uas, ...rest } = d;
+  const filter = uas
+    ? (q: QuizQuestion) => isUas(q) && d.filter(q)
+    : (q: QuizQuestion) => !isUas(q) && d.filter(q);
   return {
-    ...d,
+    ...rest,
+    filter,
     category: "topic",
     passPct: 70,
-    questionCount: Math.min(d.questionCount, poolSize(d.filter)),
+    questionCount: Math.min(d.questionCount, poolSize(filter)),
   };
 }
 
@@ -163,6 +175,18 @@ export const EXAMS: ExamDef[] = [
     ),
     primaryPrefix: "atm",
     recommendedFor: ["atp", "multi-engine", "high-altitude"],
+  }),
+  written({
+    id: "uag",
+    code: "UAG",
+    title: "Remote Pilot — Small UAS (Part 107)",
+    description:
+      "Part 107 rules, airspace and authorizations, sectional charts, weather, loading and performance, airport operations, crew resource management and drone emergencies.",
+    faaQuestions: 60,
+    faaMinutes: 120,
+    filter: pre("uag"),
+    primaryPrefix: "uag",
+    recommendedFor: [],
   }),
   written({
     id: "foi",
@@ -290,6 +314,54 @@ export const EXAMS: ExamDef[] = [
     filter: subj("Radio & ATC", "Airport Operations", "Airspace"),
     recommendedFor: ["student", "private"],
   }),
+
+  // ───────────── Part 107 (drone) topic tests ─────────────
+  topic({
+    id: "uas-regs",
+    code: "107R",
+    title: "Part 107 Rules",
+    description:
+      "Certification, registration and Remote ID, operating limits, night and operations over people, reporting and waivers.",
+    questionCount: 25,
+    timeLimitMin: 35,
+    filter: subj("Regulations"),
+    recommendedFor: [],
+    uas: true,
+  }),
+  topic({
+    id: "uas-airspace",
+    code: "107A",
+    title: "Drone Airspace, Charts & Weather",
+    description:
+      "Airspace and LAANC, sectional charts, METARs and TAFs, and weather theory for remote pilots.",
+    questionCount: 25,
+    timeLimitMin: 40,
+    filter: subj("Airspace", "Charts", "Weather", "Weather Services"),
+    recommendedFor: [],
+    uas: true,
+  }),
+  topic({
+    id: "uas-ops",
+    code: "107O",
+    title: "Drone Operations & Human Factors",
+    description:
+      "Loading and performance, airport operations and radio, CRM and ADM, physiology, preflight, batteries and emergencies.",
+    questionCount: 25,
+    timeLimitMin: 35,
+    filter: subj(
+      "Performance",
+      "Weight & Balance",
+      "Airport Operations",
+      "Radio & ATC",
+      "Human Factors",
+      "ADM",
+      "UAS Operations",
+      "Emergency Procedures",
+      "Night Operations",
+    ),
+    recommendedFor: [],
+    uas: true,
+  }),
 ];
 
 /** The open-ended custom quiz (subjects and count chosen by the user). */
@@ -302,8 +374,18 @@ export const CUSTOM_EXAM: ExamDef = {
   questionCount: 20,
   timeLimitMin: 30,
   passPct: 70,
-  filter: () => true,
+  filter: (q) => !isUas(q),
   recommendedFor: [],
+};
+
+/** Review sessions (missed, saved, smart) can include any question in the bank. */
+export const REVIEW_EXAM: ExamDef = {
+  ...CUSTOM_EXAM,
+  id: "review",
+  code: "REV",
+  title: "Review",
+  description: "Questions chosen for review.",
+  filter: () => true,
 };
 
 export const WRITTEN_EXAMS = EXAMS.filter((e) => e.category === "written");
@@ -311,6 +393,7 @@ export const TOPIC_EXAMS = EXAMS.filter((e) => e.category === "topic");
 
 export function getExam(id: string): ExamDef | undefined {
   if (id === "custom") return CUSTOM_EXAM;
+  if (id === "review") return REVIEW_EXAM;
   return EXAMS.find((e) => e.id === id);
 }
 
@@ -418,6 +501,10 @@ export const SUBJECT_TO_LESSON: Record<ExamSubject, { label: string; to: string 
     to: "/academy/vfr/emergencies",
   },
   "Night Operations": { label: "VFR Academy · Night Operations", to: "/academy/vfr/night" },
+  "UAS Operations": {
+    label: "Part 107 · Preflight, Maintenance & Emergencies",
+    to: "/academy/uas/emergencies-maintenance",
+  },
 };
 
 export function lessonFor(subject: string): { label: string; to: string } | undefined {

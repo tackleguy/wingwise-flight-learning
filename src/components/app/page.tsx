@@ -172,14 +172,27 @@ export function Meter({
   value,
   label,
   className,
+  tone = "score",
 }: {
   value: number;
   label?: string;
   className?: string;
+  /** "score" colours by result (red → green); "progress" is brand blue, green when complete. */
+  tone?: "score" | "progress";
 }) {
   const v = Math.max(0, Math.min(100, Math.round(value)));
   const color =
-    v >= 80 ? "text-ok" : v >= 60 ? "text-primary" : v >= 35 ? "text-caution" : "text-warning";
+    tone === "progress"
+      ? v >= 100
+        ? "text-ok"
+        : "text-primary"
+      : v >= 80
+        ? "text-ok"
+        : v >= 60
+          ? "text-primary"
+          : v >= 35
+            ? "text-caution"
+            : "text-warning";
   return (
     <div className={className}>
       {label ? (

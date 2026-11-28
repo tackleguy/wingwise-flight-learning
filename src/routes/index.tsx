@@ -10,6 +10,7 @@ import {
   Gauge,
   Plane,
   PlaneLanding,
+  Repeat2,
   PlaneTakeoff,
   Radio,
   Sparkles,
@@ -19,11 +20,14 @@ import {
 import { Page, formatDate, formatDuration } from "@/components/app/page";
 import { FlightHero } from "@/components/brand/FlightHero";
 import { TrainingPlan } from "@/components/app/TrainingPlan";
+import { ContinueLearning } from "@/components/academy/ContinueLearning";
 import { useCountUp } from "@/hooks/use-count-up";
 import { AIRCRAFT_PERF } from "@/lib/data/aircraft-perf";
 import { useHydrated, useStore, type TrainingState } from "@/lib/store";
 import { computeMetrics } from "@/lib/metrics";
-import { allLessons, moduleLink } from "@/lib/content";
+import { allLessons, getCourse } from "@/lib/content";
+import { QUESTION_BANK } from "@/lib/exams/catalog";
+import { resumeTarget, reviewSummary } from "@/lib/learning";
 import { ACHIEVEMENTS } from "@/lib/achievements";
 import { SCENARIOS } from "@/sim/scenarios";
 import { getPerf } from "@/lib/data/aircraft-perf";
@@ -127,14 +131,33 @@ interface Rec {
 function recommendations(state: TrainingState, m: ReturnType<typeof computeMetrics>): Rec[] {
   const recs: Rec[] = [];
   const goalIfr = state.profile?.goal === "instrument" || state.profile?.goal === "cfii";
-  const course = goalIfr ? "ifr" : "vfr";
-  const next = allLessons(course).find((l) => !state.lessons[l.lesson.id]);
-  if (next)
+  // Resume the course the pilot was last in (else the one matching their goal).
+  const lastCourse = Object.entries(state.lastLesson ?? {}).sort((a, b) =>
+    b[1].date.localeCompare(a[1].date),
+  )[0]?.[0];
+  const courseId = lastCourse ?? (goalIfr ? "ifr" : "vfr");
+  const course = getCourse(courseId);
+  const next = course ? resumeTarget(course, state) : null;
+  if (course && next)
     recs.push({
-      title: `Continue: ${next.lesson.title}`,
-      why: `${next.module.title} — next lesson in the ${course.toUpperCase()} ground school.`,
-      to: moduleLink(course, next.module.id),
+      title: `${next.resumed ? "Resume" : "Continue"}: ${next.lesson.title}`,
+      why: `${next.mod.title} — ${course.title}.`,
+      to: `/academy/${course.id}/${next.mod.id}`,
+      search: { lesson: String(next.n) },
       icon: BookOpen,
+    });
+  // Spaced review: questions due today.
+  const due = reviewSummary(
+    QUESTION_BANK.map((q) => q.id),
+    state.questionStats ?? {},
+  ).due;
+  if (due >= 3)
+    recs.push({
+      title: `Smart review: ${due} question${due === 1 ? "" : "s"} due`,
+      why: "Questions you missed or haven't seen in a while — a few minutes keeps them fresh.",
+      to: "/exam/review",
+      search: { mode: "study", review: "smart", count: "20" },
+      icon: Repeat2,
     });
   // weakest subject
   const agg: Record<string, { c: number; t: number }> = {};
@@ -447,6 +470,8 @@ function Dashboard() {
       </FlightHero>
 
       <TrainingPlan />
+
+      <ContinueLearning />
 
       {/* Quick start */}
       <section className="mb-10">

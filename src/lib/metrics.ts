@@ -141,6 +141,9 @@ export function activityDays(state: TrainingState): Map<string, number> {
   for (const x of state.orals) add(x.date);
   for (const x of state.checkrides) add(x.date);
   for (const iso of Object.values(state.avionicsTasks)) add(iso);
+  // Days with logged study time (knowledge checks, flashcards, review sessions...).
+  for (const [k, v] of Object.entries(state.studyMinutes ?? {}))
+    if (v > 0) m.set(k, (m.get(k) ?? 0) + 1);
   return m;
 }
 

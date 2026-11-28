@@ -10,6 +10,7 @@ import { AVIONICS_TASKS } from "@/lib/avionics/tasks";
 import { COURSES } from "@/lib/content";
 import type { Module } from "@/lib/content/types";
 import { isWrittenExam, streaks } from "@/lib/metrics";
+import { signoffStatus } from "@/lib/learning";
 import { actions, getState, type TrainingState } from "@/lib/store";
 
 export type AchievementCategory =
@@ -431,7 +432,40 @@ export const ACHIEVEMENTS: Achievement[] = [
     check: (s) => streaks(s).longest >= 7,
     progress: (s) => count(streaks(s).longest, 7),
   },
+  {
+    id: "course-graduate",
+    title: "Course Graduate",
+    description:
+      "Earn a certificate of completion: every lesson, every module exam and two timed practice exams at 80%+.",
+    icon: "GraduationCap",
+    category: "Ground School",
+    check: (s) => (["vfr", "ifr", "uas"] as const).some((c) => !!signoffStatus(c, s)?.ready),
+  },
+  {
+    id: "remote-pilot-ready",
+    title: "Remote Pilot Ready",
+    description: "Meet every Part 107 test-readiness goal in the drone ground school.",
+    icon: "Award",
+    category: "Exams",
+    check: (s) => !!signoffStatus("uas", s)?.ready,
+  },
+  {
+    id: "mastered-50",
+    title: "Sharp Memory",
+    description:
+      "Master 50 practice questions with smart review — answer each one right on spaced repeats.",
+    icon: "Repeat",
+    category: "Exams",
+    check: (s) => masteredCount(s) >= 50,
+    progress: (s) => count(masteredCount(s), 50),
+  },
 ];
+
+function masteredCount(s: TrainingState): number {
+  let n = 0;
+  for (const st of Object.values(s.questionStats ?? {})) if (st.box >= 4) n++;
+  return n;
+}
 
 /* ------------------------------- evaluation ------------------------------- */
 
