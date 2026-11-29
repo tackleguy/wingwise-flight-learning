@@ -34,3 +34,6 @@ dist-ssr
 # local backups of unpushed work
 skyready-unpushed-work.*
 teachx-unpushed-work.*
+
+# Claude Code helper working copies (git worktrees)
+.claude/worktrees/
