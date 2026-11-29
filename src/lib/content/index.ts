@@ -1,6 +1,7 @@
 import type { Course, Lesson, Module } from "./types";
 import { VFR_COURSE } from "./vfr";
 import { IFR_COURSE } from "./ifr";
+import { UAS_COURSE } from "./uas";
 
 export type {
   Course,
@@ -13,8 +14,9 @@ export type {
 } from "./types";
 export { VFR_COURSE } from "./vfr";
 export { IFR_COURSE } from "./ifr";
+export { UAS_COURSE } from "./uas";
 
-export const COURSES: Course[] = [VFR_COURSE, IFR_COURSE];
+export const COURSES: Course[] = [VFR_COURSE, IFR_COURSE, UAS_COURSE];
 
 export function getCourse(id: string): Course | undefined {
   return COURSES.find((c) => c.id === id);

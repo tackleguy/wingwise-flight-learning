@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { HrefLink } from "./HrefLink";
 import { QuestionCard } from "./QuestionCard";
+import { SaveQuestionButton } from "./SaveQuestionButton";
 import { SubjectChart, type SubjectDatum } from "./SubjectChart";
 
 type Filter = "all" | "missed" | "flagged";
@@ -123,7 +124,7 @@ export function ExamResults({
           </Button>
           {result.missedQuestionIds.length > 0 ? (
             <HrefLink
-              href="/exam/custom?mode=study&review=missed"
+              href="/exam/review?mode=study&review=missed"
               className="inline-flex h-9 items-center gap-2 rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-accent"
             >
               <ListChecks className="size-4" /> Practice missed questions
@@ -197,6 +198,7 @@ export function ExamResults({
                 reveal
                 flagged={flags[i] ?? false}
                 compact
+                actions={<SaveQuestionButton id={q.id} compact />}
               />
             ))}
           </div>

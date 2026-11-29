@@ -689,3 +689,27 @@ html.tx-reduced-motion *::after {
   scrollbar-width: thin;
   scrollbar-color: oklch(0.36 0.03 258) transparent;
 }
+
+/* Printing: only the element marked .print-area (e.g. a course certificate) is printed. */
+@media print {
+  @page {
+    size: landscape;
+    margin: 10mm;
+  }
+  body * {
+    visibility: hidden;
+  }
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+  .print-area {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+}

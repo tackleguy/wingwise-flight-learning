@@ -1,6 +1,16 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, BookOpenCheck, FileCheck2, History, Play, Timer } from "lucide-react";
+import {
+  ArrowRight,
+  Bookmark,
+  BookOpenCheck,
+  FileCheck2,
+  History,
+  Play,
+  Repeat2,
+  Target,
+  Timer,
+} from "lucide-react";
 import { EmptyState, Meter, Notice, Page, PageHeader } from "@/components/app/page";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -14,6 +24,7 @@ import {
 } from "@/lib/exams/catalog";
 import { recentMissedIds, weakestSubjects } from "@/lib/exams/analytics";
 import { useHydrated, useStore } from "@/lib/store";
+import { reviewSummary } from "@/lib/learning";
 import { HistoryTable } from "@/components/exams/HistoryTable";
 import { cn } from "@/lib/utils";
 
@@ -134,7 +145,7 @@ function PracticeTests() {
             </span>
             <Link
               to="/exam/$examId"
-              params={{ examId: "custom" }}
+              params={{ examId: "review" }}
               search={{ mode: "study", review: "missed" }}
               className="font-medium text-primary hover:underline"
             >
@@ -142,7 +153,7 @@ function PracticeTests() {
             </Link>
             <Link
               to="/exam/$examId"
-              params={{ examId: "custom" }}
+              params={{ examId: "review" }}
               search={{ mode: "timed", review: "missed" }}
               className="font-medium text-primary hover:underline"
             >
@@ -151,6 +162,8 @@ function PracticeTests() {
           </p>
         ) : null}
       </div>
+
+      <ReviewStrip />
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as PracticeTab)}>
         <div className="-mx-4 mb-5 overflow-x-auto px-4 sm:mx-0 sm:px-0">
@@ -439,5 +452,95 @@ function CustomQuizBuilder() {
         </Button>
       </div>
     </div>
+  );
+}
+
+/** Three ways to review: spaced "smart review", saved questions and recently missed. */
+function ReviewStrip() {
+  const hydrated = useHydrated();
+  const stats = useStore((s) => s.questionStats);
+  const saved = useStore((s) => s.savedQuestions);
+  const exams = useStore((s) => s.exams);
+  const summary = useMemo(
+    () =>
+      reviewSummary(
+        QUESTION_BANK.map((q) => q.id),
+        stats,
+      ),
+    [stats],
+  );
+  const savedCount = Object.keys(saved).length;
+  const missedCount = useMemo(() => recentMissedIds(exams).length, [exams]);
+  const items = [
+    {
+      key: "smart",
+      icon: Repeat2,
+      label: "Smart review",
+      detail: hydrated
+        ? summary.due
+          ? `${summary.due} due now · ${summary.mastered} mastered`
+          : `${summary.unseen} new · ${summary.mastered} mastered`
+        : "Spaced repetition",
+      hint: "Missed questions come back soon; ones you know come back less often.",
+      search: { mode: "study" as const, review: "smart" as const, count: 20 },
+      disabled: false,
+    },
+    {
+      key: "saved",
+      icon: Bookmark,
+      label: "Saved questions",
+      detail: hydrated ? `${savedCount} saved` : "Your bookmarks",
+      hint: "Tap Save on any question to collect it here.",
+      search: { mode: "study" as const, review: "saved" as const },
+      disabled: hydrated && savedCount === 0,
+    },
+    {
+      key: "missed",
+      icon: Target,
+      label: "Missed questions",
+      detail: hydrated ? `${missedCount} recently missed` : "From recent tests",
+      hint: "Everything you got wrong in your recent attempts.",
+      search: { mode: "study" as const, review: "missed" as const },
+      disabled: hydrated && missedCount === 0,
+    },
+  ];
+  return (
+    <ul className="mb-7 grid gap-2.5 sm:grid-cols-3">
+      {items.map((it) => (
+        <li key={it.key}>
+          {it.disabled ? (
+            <div
+              className="flex h-full items-center gap-3 rounded-xl border border-dashed px-3.5 py-3 text-muted-foreground"
+              title={it.hint}
+            >
+              <it.icon className="size-4 shrink-0" />
+              <span className="min-w-0">
+                <span className="block text-sm font-medium">{it.label}</span>
+                <span className="block truncate text-xs">{it.hint}</span>
+              </span>
+            </div>
+          ) : (
+            <Link
+              to="/exam/$examId"
+              params={{ examId: "review" }}
+              search={it.search}
+              title={it.hint}
+              className="panel spotlight group flex h-full items-center gap-3 rounded-xl px-3.5 py-3 hover:border-primary/40"
+            >
+              <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-primary/30 bg-primary/10 text-primary">
+                <it.icon className="size-4" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold group-hover:text-primary">
+                  {it.label}
+                </span>
+                <span className="block truncate text-xs text-muted-foreground">{it.detail}</span>
+              </span>
+              <ArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+            </Link>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }

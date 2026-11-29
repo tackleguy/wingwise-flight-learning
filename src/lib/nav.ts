@@ -1,16 +1,15 @@
 import {
   Award,
   BarChart3,
-  BookOpen,
   BookOpenCheck,
   Building2,
   ClipboardCheck,
   CloudSun,
-  Compass,
   FileCheck2,
   Gauge,
   GraduationCap,
   LayoutDashboard,
+  Library,
   Map,
   MessageSquareText,
   Mic,
@@ -106,13 +105,17 @@ export const NAV: NavGroup[] = [
     label: "Train",
     items: [
       {
+        to: "/courses",
+        label: "My Courses",
+        icon: Library,
+        description: "Private, instrument & Part 107 ground school",
+      },
+      {
         to: "/training",
         label: "Flight Training",
         icon: GraduationCap,
         description: "Certificates, ratings & pathways",
       },
-      { to: "/vfr", label: "VFR Training", icon: BookOpen, description: "VFR ground school" },
-      { to: "/ifr", label: "IFR Training", icon: Compass, description: "Instrument ground school" },
       {
         to: "/weather",
         label: "Weather Lab",
@@ -193,10 +196,13 @@ export function navItemFor(pathname: string): NavItem | undefined {
       if (!best || item.to.length > best.to.length) best = item;
     }
   }
-  if (!best && pathname.startsWith("/academy/vfr"))
-    return ALL_NAV_ITEMS.find((i) => i.to === "/vfr");
-  if (!best && pathname.startsWith("/academy/ifr"))
-    return ALL_NAV_ITEMS.find((i) => i.to === "/ifr");
+  if (
+    !best &&
+    (/^\/(vfr|ifr|uas)(\/|$)/.test(pathname) ||
+      pathname.startsWith("/academy/") ||
+      pathname.startsWith("/certificate/"))
+  )
+    return ALL_NAV_ITEMS.find((i) => i.to === "/courses");
   if (!best && pathname.startsWith("/exam"))
     return ALL_NAV_ITEMS.find((i) => i.to === "/practice-tests");
   return best;

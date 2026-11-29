@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { CheckCircle2, XCircle, BookMarked, Flag } from "lucide-react";
 import type { QuizQuestion } from "@/lib/content/types";
 import { Pill } from "@/components/app/page";
@@ -51,6 +52,7 @@ export function QuestionCard({
   reveal,
   flagged,
   compact,
+  actions,
 }: {
   q: QuizQuestion;
   number: number;
@@ -61,6 +63,8 @@ export function QuestionCard({
   reveal: boolean;
   flagged?: boolean;
   compact?: boolean;
+  /** Extra controls shown in the question's header line (e.g. a Save button). */
+  actions?: ReactNode;
 }) {
   const disabled = !onSelect;
   return (
@@ -78,6 +82,7 @@ export function QuestionCard({
           </span>
         ) : null}
         <span className="ml-auto font-mono text-[10px] text-muted-foreground/50">{q.id}</span>
+        {actions}
       </div>
       <QuestionContext q={q} />
       <h2

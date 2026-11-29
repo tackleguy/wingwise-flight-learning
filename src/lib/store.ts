@@ -267,7 +267,46 @@ export interface TrainingState {
   activity: ActivityItem[];
   /** Flashcard ids marked as known */
   flashcardsKnown: Record<string, true>;
+  /** Per-question answer history (any question id: bank, module quiz or knowledge check). */
+  questionStats: Record<string, QuestionStat>;
+  /** Question ids the pilot saved for later review -> saved ISO date */
+  savedQuestions: Record<string, string>;
+  /** Private lesson notes, keyed by lesson id */
+  lessonNotes: Record<string, LessonNote>;
+  /** Bookmarked lesson ids -> bookmarked ISO date */
+  lessonBookmarks: Record<string, string>;
+  /** Where the pilot left off in each course (course id -> position) */
+  lastLesson: Record<string, LessonPosition>;
+  /** Estimated study minutes per local day ("YYYY-MM-DD") — drives streaks and the daily goal */
+  studyMinutes: Record<string, number>;
   settings: Settings;
+}
+
+/** Leitner-style answer history for spaced review. */
+export interface QuestionStat {
+  /** times answered */
+  seen: number;
+  /** times answered correctly */
+  correct: number;
+  /** Leitner box 0–5: 0 = missed last time (due now), 5 = well known */
+  box: number;
+  /** ISO date of the last answer */
+  last: string;
+  /** whether the last answer was correct */
+  lastCorrect: boolean;
+}
+
+export interface LessonNote {
+  text: string;
+  updated: string;
+}
+
+export interface LessonPosition {
+  moduleId: string;
+  /** 1-based lesson number within the module */
+  n: number;
+  lessonId: string;
+  date: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -310,6 +349,12 @@ export const INITIAL_STATE: TrainingState = {
   achievements: {},
   activity: [],
   flashcardsKnown: {},
+  questionStats: {},
+  savedQuestions: {},
+  lessonNotes: {},
+  lessonBookmarks: {},
+  lastLesson: {},
+  studyMinutes: {},
   settings: DEFAULT_SETTINGS,
 };
 
@@ -422,6 +467,47 @@ export const uid = () =>
 
 const now = () => new Date().toISOString();
 
+/** Local calendar day "YYYY-MM-DD" (study streaks follow the pilot's own day, not UTC). */
+export function dayKey(d: Date = new Date()): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+/** Add estimated study minutes to today's total (keeps the last ~400 days). */
+function addStudy(s: TrainingState, minutes: number): Record<string, number> {
+  const m = Math.max(0, Math.round(minutes * 10) / 10);
+  if (!m) return s.studyMinutes;
+  const k = dayKey();
+  const next = { ...s.studyMinutes, [k]: Math.round(((s.studyMinutes[k] ?? 0) + m) * 10) / 10 };
+  const keys = Object.keys(next);
+  if (keys.length > 400)
+    for (const old of keys.sort().slice(0, keys.length - 400)) delete next[old];
+  return next;
+}
+
+/** Leitner update: a correct answer moves a question up a box, a miss sends it back to box 0. */
+function updateStats(
+  stats: Record<string, QuestionStat>,
+  results: { id: string; correct: boolean }[],
+): Record<string, QuestionStat> {
+  if (!results.length) return stats;
+  const next = { ...stats };
+  const t = now();
+  for (const r of results) {
+    const prev = next[r.id];
+    next[r.id] = {
+      seen: (prev?.seen ?? 0) + 1,
+      correct: (prev?.correct ?? 0) + (r.correct ? 1 : 0),
+      box: r.correct ? Math.min(5, (prev?.box ?? 0) + 1) : 0,
+      last: t,
+      lastCorrect: r.correct,
+    };
+  }
+  return next;
+}
+
 function pushActivity(
   s: TrainingState,
   kind: ActivityItem["kind"],
@@ -456,21 +542,78 @@ export const actions = {
       ),
     }));
   },
-  completeLesson(lessonId: string, title: string, link?: string) {
+  completeLesson(lessonId: string, title: string, link?: string, minutes = 0) {
     setState((s) =>
       s.lessons[lessonId]
         ? s
         : {
             ...s,
             lessons: { ...s.lessons, [lessonId]: now() },
+            studyMinutes: addStudy(s, minutes),
             activity: pushActivity(s, "lesson", `Completed lesson: ${title}`, link),
           },
     );
+  },
+  /** Mark a completed lesson as not done again (from the lesson player). */
+  uncompleteLesson(lessonId: string) {
+    setState((s) => {
+      if (!s.lessons[lessonId]) return s;
+      const lessons = { ...s.lessons };
+      delete lessons[lessonId];
+      return { ...s, lessons };
+    });
+  },
+  /** Remember where the pilot is in a course so "Continue" resumes there. */
+  setLastLesson(courseId: string, pos: Omit<LessonPosition, "date">) {
+    const prev = getState().lastLesson[courseId];
+    if (prev && prev.lessonId === pos.lessonId) return;
+    setState((s) => ({
+      ...s,
+      lastLesson: { ...s.lastLesson, [courseId]: { ...pos, date: now() } },
+    }));
+  },
+  saveLessonNote(lessonId: string, text: string) {
+    setState((s) => {
+      const lessonNotes = { ...s.lessonNotes };
+      if (text.trim()) lessonNotes[lessonId] = { text, updated: now() };
+      else delete lessonNotes[lessonId];
+      return { ...s, lessonNotes };
+    });
+  },
+  toggleLessonBookmark(lessonId: string) {
+    setState((s) => {
+      const lessonBookmarks = { ...s.lessonBookmarks };
+      if (lessonBookmarks[lessonId]) delete lessonBookmarks[lessonId];
+      else lessonBookmarks[lessonId] = now();
+      return { ...s, lessonBookmarks };
+    });
+  },
+  toggleSavedQuestion(questionId: string) {
+    setState((s) => {
+      const savedQuestions = { ...s.savedQuestions };
+      if (savedQuestions[questionId]) delete savedQuestions[questionId];
+      else savedQuestions[questionId] = now();
+      return { ...s, savedQuestions };
+    });
+  },
+  /** Record individual answers (knowledge checks, module exams, practice tests) for spaced review. */
+  recordAnswers(results: { id: string; correct: boolean }[], minutes = 0) {
+    if (!results.length && !minutes) return;
+    setState((s) => ({
+      ...s,
+      questionStats: updateStats(s.questionStats, results),
+      studyMinutes: addStudy(s, minutes),
+    }));
+  },
+  /** Add study time that isn't tied to another record (e.g. a flashcard session). */
+  logStudyTime(minutes: number) {
+    setState((s) => ({ ...s, studyMinutes: addStudy(s, minutes) }));
   },
   recordQuiz(q: Omit<QuizAttempt, "id" | "date">, link?: string) {
     setState((s) => ({
       ...s,
       quizzes: [{ ...q, id: uid(), date: now() }, ...s.quizzes],
+      studyMinutes: addStudy(s, q.total),
       activity: pushActivity(
         s,
         "quiz",
@@ -484,6 +627,7 @@ export const actions = {
     setState((s) => ({
       ...s,
       exams: [{ ...e, id, date: now() }, ...s.exams],
+      studyMinutes: addStudy(s, e.timeUsedSec / 60),
       activity: pushActivity(
         s,
         "exam",
@@ -498,6 +642,7 @@ export const actions = {
     setState((s) => ({
       ...s,
       flights: [{ ...f, id, date: now() }, ...s.flights],
+      studyMinutes: addStudy(s, f.durationSec / 60),
       activity: pushActivity(
         s,
         "flight",
@@ -515,6 +660,7 @@ export const actions = {
     setState((s) => ({
       ...s,
       atcSessions: [{ ...a, id, date: now() }, ...s.atcSessions],
+      studyMinutes: addStudy(s, Math.max(3, a.transcript.length * 0.5)),
       activity: pushActivity(
         s,
         "atc",
@@ -529,6 +675,7 @@ export const actions = {
     setState((s) => ({
       ...s,
       orals: [{ ...o, id, date: now() }, ...s.orals],
+      studyMinutes: addStudy(s, o.items.length * 2),
       activity: pushActivity(
         s,
         "oral",

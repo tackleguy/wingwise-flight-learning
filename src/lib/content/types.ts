@@ -67,8 +67,11 @@ export interface Module {
   practice: { to: string; label: string }[];
 }
 
+/** Ground-school course ids: VFR (private), IFR (instrument) and UAS (Part 107 remote pilot). */
+export type CourseId = "vfr" | "ifr" | "uas";
+
 export interface Course {
-  id: "vfr" | "ifr";
+  id: CourseId;
   title: string;
   description: string;
   modules: Module[];

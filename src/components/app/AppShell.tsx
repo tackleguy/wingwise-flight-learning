@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAccount } from "@/lib/account";
 import { useSimTestsSync } from "@/lib/sim-tests-sync";
+import { useStudyReminder } from "@/lib/study-reminder";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,6 +34,7 @@ import {
 } from "@/components/ui/sidebar";
 import { Logo } from "@/components/brand/Logo";
 import { CommandMenu } from "@/components/app/CommandMenu";
+import { MobileTabBar, useShowTabBar } from "@/components/app/MobileTabBar";
 import { NAV, navItemFor } from "@/lib/nav";
 import { useStore } from "@/lib/store";
 import { useApplyAccessibility } from "@/lib/accessibility";
@@ -219,7 +221,10 @@ function AccountButton() {
   if (pathname === "/auth") return null;
   if (!user) {
     return (
-      <Link to="/auth" className="btn-ghost-glass inline-flex h-9 items-center rounded-lg px-3 text-xs font-semibold">
+      <Link
+        to="/auth"
+        className="btn-ghost-glass inline-flex h-9 items-center rounded-lg px-3 text-xs font-semibold"
+      >
         Sign in
       </Link>
     );
@@ -236,9 +241,13 @@ function AccountButton() {
         Account
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{user.email}</DropdownMenuLabel>
+        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+          {user.email}
+        </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => navigate({ to: "/setup" })}>Edit ratings, hours & focus</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => navigate({ to: "/setup" })}>
+          Edit ratings, hours & focus
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={signOut}>Sign out</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -319,11 +328,28 @@ function useSpotlightPointer() {
   }, []);
 }
 
+/** Page content; leaves room for the phone tab bar when it is showing. */
+function MainContent({ children }: { children: ReactNode }) {
+  const tabBar = useShowTabBar();
+  return (
+    <div
+      className={cn(
+        "min-w-0 flex-1",
+        tabBar && "pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0",
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   useApplyAccessibility();
   useSpotlightPointer();
   // Upload the World Flight Simulator's Tests scores to the signed-in pilot's account.
   useSimTestsSync();
+  // Evening nudge to keep a study streak alive (Settings → Notifications → Study reminders).
+  useStudyReminder();
   return (
     <SidebarProvider>
       <Sidebar collapsible="icon" variant="sidebar">
@@ -347,7 +373,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="tx-ambient-b" />
         </div>
         <TopBar />
-        <div className="min-w-0 flex-1">{children}</div>
+        <MainContent>{children}</MainContent>
+        <MobileTabBar />
       </SidebarInset>
     </SidebarProvider>
   );

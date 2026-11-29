@@ -35,6 +35,7 @@ import {
 import { cn } from "@/lib/utils";
 import { QuestionCard } from "./QuestionCard";
 import { ExamResults } from "./ExamResults";
+import { SaveQuestionButton } from "./SaveQuestionButton";
 
 type Phase = "intro" | "active" | "review" | "results";
 
@@ -147,6 +148,14 @@ export function ExamRunner({
         bySubject: grade.bySubject,
         missedQuestionIds: grade.missedQuestionIds,
       });
+      // Per-question history for spaced review and readiness (unanswered questions are skipped).
+      actions.recordAnswers(
+        questions.flatMap((q, i) =>
+          answers[i] === null || answers[i] === undefined
+            ? []
+            : [{ id: q.id, correct: answers[i] === q.answer }],
+        ),
+      );
       setResult({ grade, timeUsedSec, auto });
       setConfirmOpen(false);
       setPhase("results");
@@ -585,6 +594,7 @@ export function ExamRunner({
             >
               <Flag /> <span className="hidden sm:inline">{flags[idx] ? "Flagged" : "Flag"}</span>
             </Button>
+            <SaveQuestionButton id={q.id} />
             <Button variant="ghost" onClick={() => setShowNav((s) => !s)} aria-expanded={showNav}>
               <Grid3x3 /> <span className="hidden sm:inline">Questions</span>
             </Button>

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { CalloutTone, LessonBlock, QuizQuestion } from "@/lib/content/types";
+import { actions } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { getDiagram } from "./diagrams";
 import { getExercise } from "./exercises";
@@ -212,6 +213,9 @@ export function KnowledgeCheck({ question }: { question: QuizQuestion }) {
           onSelect={(i) => {
             setSel(i);
             setTries((t) => t + 1);
+            // First try counts toward the pilot's question history (spaced review).
+            if (tries === 0)
+              actions.recordAnswers([{ id: question.id, correct: i === question.answer }]);
           }}
           columns={question.choices.length > 2 ? 1 : 2}
         />

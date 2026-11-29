@@ -92,6 +92,13 @@ export function ModuleQuiz({
       { course: courseId, moduleId: mod.id, title: mod.title, score, total, final: true },
       link,
     );
+    actions.recordAnswers(
+      questions.flatMap((q, i) =>
+        answers[i] === null || answers[i] === undefined
+          ? []
+          : [{ id: q.id, correct: answers[i] === q.answer }],
+      ),
+    );
     if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const retake = () => {
