@@ -281,7 +281,7 @@ AIRCRAFT = {
     },
     "fokker100": {
         "fgdir": "fokker100", "set": "fokker100-set.xml", "jsbsim": "fokker100", "no_propellers": True,
-        "title": "Fokker 100 (FlightGear fokker100)",
+        "title": "Fokker 100 (FlightGear fokker100, default livery OceanAir PR-OAK)",
         "authors": "Erik Hofman (original author), Michel Maia, Isaias V. Prestes, Thomas Ito-Haigh; instruments by Gary R. Neely, "
                    "Emmanuel Baranger, Syd Adams, XSaint, Alexis Bory (README.txt)",
         "licence": "GPL-2.0 (LICENCE.txt and README.txt in the aircraft folder)",

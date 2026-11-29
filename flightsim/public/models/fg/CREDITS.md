@@ -122,7 +122,7 @@ repository.
 - Version: r21805 (folder last changed in r20756)
 - Converted to glTF (textures resized, exterior only) by the SkyReady project.
 
-## fokker100.glb — Fokker 100 (FlightGear fokker100)
+## fokker100.glb — Fokker 100 (FlightGear fokker100, default livery OceanAir PR-OAK)
 
 - Authors: Erik Hofman (original author), Michel Maia, Isaias V. Prestes, Thomas Ito-Haigh; instruments by Gary R. Neely, Emmanuel Baranger, Syd Adams, XSaint, Alexis Bory (README.txt)
 - Licence: GPL-2.0 (LICENCE.txt and README.txt in the aircraft folder)

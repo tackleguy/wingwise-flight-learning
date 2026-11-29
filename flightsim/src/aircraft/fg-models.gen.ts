@@ -2087,7 +2087,7 @@ export const FG_MODELS: Record<"c172p"|"c182"|"pa28"|"J3Cub"|"c310"|"DHC6"|"p51d
   fokker100: {
     url: "models/fg/fokker100.glb",
     source: {
-      aircraft: "Fokker 100 (FlightGear fokker100)",
+      aircraft: "Fokker 100 (FlightGear fokker100, default livery OceanAir PR-OAK)",
       revision: "r21805 (folder last changed in r15347)",
       licence: "GPL-2.0 (LICENCE.txt and README.txt in the aircraft folder)",
       authors: "Erik Hofman (original author), Michel Maia, Isaias V. Prestes, Thomas Ito-Haigh; instruments by Gary R. Neely, Emmanuel Baranger, Syd Adams, XSaint, Alexis Bory (README.txt)",
@@ -2107,7 +2107,7 @@ export const FG_MODELS: Record<"c172p"|"c182"|"pa28"|"J3Cub"|"c310"|"DHC6"|"p51d
     parts: ["body", "fuselage_rear", "wing_left_inner", "wing_left_outer", "wing_right_inner", "wing_right_outer", "stab", "fin", "gear_retract_left", "gear_retract_right", "gear_retract_nose", "gear_retract", "aileron_left", "aileron_right", "elevator_left", "elevator_right", "elevator", "flap_left", "flap_right", "rudder"],
     retractableGear: true,
     triangles: 6530,
-    bytes: 379352,
+    bytes: 379384,
     notes: "Aligned on the JSBSim main-gear contact points; the nose wheel then differs from the JSBSim nose contact by -11 cm fore/aft (+ = model wheel further aft) and +1 cm vertically (+ = model tyre higher). Old, simple model (about 6,000 triangles). Spoilers, the tail-cone speed brake, thrust reversers and engine fans are static. Main-gear track: model 5.64 m, JSBSim 5.16 m. elevator: two halves with swept hinges: turning this node moves both about one lateral axis (approximate); elevator_left / elevator_right have the exact hinges. Flaps: FlightGear moves them with a rotation plus a translation (Fowler-type); the flap nodes use the single pivot that gives FG's position at full flap (in between it is approximate).",
     crash: {
       fuselageHalfWidth: 1.807,
