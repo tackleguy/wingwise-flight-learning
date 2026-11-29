@@ -1559,7 +1559,7 @@ def ts_value(v, ind=4):
 
 def write_meta_ts(failures):
     entries = {}
-    for aid in ORDER:  # only the ten World Flight Simulator aircraft (the extras go to extra.json)
+    for aid in ORDER:  # only the World Flight Simulator aircraft (the extras go to extra.json)
         path = os.path.join(OUT_DIR, aid + ".glb")
         meta = read_glb_meta(path) if os.path.exists(path) else None
         if meta is None:

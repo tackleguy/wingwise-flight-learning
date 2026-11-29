@@ -74,7 +74,8 @@ Choices made while building the SkyReady Flight Simulator, in plain language, ne
   later JSBSim releases fixed them (turbulence history shared between aircraft; a C-library
   difference under Emscripten). Result on the existing test suite: 365 of 368 pass (the old engine:
   364); the 3 failures are instrument tests that failed before the change as well.
-- **Aircraft:** ten aircraft (`src/aircraft/catalog.ts`). Flight models come from JSBSim's own
+- **Aircraft:** ten aircraft, fifteen since the second batch of November 2026 (Boeing 737, Boeing
+  747, B-17, F-15, Fokker 100; `src/aircraft/catalog.ts`). Flight models come from JSBSim's own
   aircraft collection (designed to run outside FlightGear); FlightGear's own versions of these
   aircraft depend on FlightGear's scripting (Nasal) and property tree and do not run without it.
   The Cessna 172P keeps the SkyReady-tuned model and its validated code path. Two kinds of fixes were
@@ -86,10 +87,14 @@ Choices made while building the SkyReady Flight Simulator, in plain language, ne
   glTF (exterior only, textures resized) by `scripts/fg-aircraft/`. They have no cockpit interior,
   so the cockpit view shows the instrument panel with the outside view above it.
 - **Honesty:** only the Cessna is tuned and checked against a handbook; the catalog says so for the
-  others, and says where a model is known to be off (the A320 and F-16 need far more speed to lift
-  off than the real aircraft).
+  others, and says where a model is known to be off (the A320, F-16, 737, 747, F-15 and Fokker 100
+  need far more speed to lift off than the real aircraft; the B-17 accelerates far too slowly).
+  JSBSim files are fixed only where they were plainly broken (a wheel steering the wrong way, a
+  centre of gravity behind the aerodynamic centre, an engine without its supercharger…), each change
+  listed in `jsbsim/CHANGES.md` with the original kept in `jsbsim/upstream/`; nothing is tuned to
+  published performance except the Cessna.
 - **Licences:** the physics engine stays LGPL (separate, replaceable module). The FlightGear 3D
-  models and the c310/f16 flight-model files are GPL; they are separate data files shipped with
+  models and the c310/f16/737/B747 flight-model files are GPL; they are separate data files shipped with
   their licence and source links (`public/models/fg/CREDITS.md`, `CREDITS.md`).
 
 ## Tests mode (owner's request, November 2026)

@@ -1,15 +1,17 @@
 # FlightGear aircraft → glTF converter
 
-Turns the exterior 3D models of ten FlightGear aircraft into `public/models/fg/<id>.glb` and writes
+Turns the exterior 3D models of fifteen FlightGear aircraft (`ORDER` in `aircraft_config.py`) into `public/models/fg/<id>.glb` and writes
 `src/aircraft/fg-models.gen.ts` (numbers for the app) and `public/models/fg/CREDITS.md` (licences).
 
 The models are **GPL** (FlightGear aircraft). This is a change from the "no GPL assets" rule in
 `ARCHITECTURE.md` §1 and must stay clearly credited (CREDITS.md) — the decision is the owner's.
 
-Six more aircraft without a JSBSim model (`EXTRA` in `aircraft_config.py`: da40, sr22, pa34, be350,
-b738, be36) are converted the same way for the Scenario Simulator, but with origin at the centre of
+Five more aircraft without a JSBSim model (`EXTRA` in `aircraft_config.py`: da40, sr22, pa34, be350,
+be36) are converted the same way for the Scenario Simulator, but with origin at the centre of
 the bounding box (left/right, fore/aft) and y = 0 at the bottom of the main tyres (gear down). They are
 listed in `public/models/fg/extra.json` (not in `fg-models.gen.ts`) and credited in CREDITS.md.
+(The 737-800, `b738`, was one of these until November 2026; it is now a World Flight Simulator aircraft
+aligned on the JSBSim 737. The Scenario Simulator still loads it as `b738.glb`.)
 
 ## Files
 
@@ -26,8 +28,8 @@ listed in `public/models/fg/extra.json` (not in `fg-models.gen.ts`) and credited
 
 ```sh
 cd flightsim
-python3 -I scripts/fg-aircraft/fetch.py c182 pa28 J3Cub c310 DHC6 p51d A320 f16 t6texan2 da40 sr22 pa34 be350 b738 be36
-python3 -I scripts/fg-aircraft/convert.py                 # all sixteen (about 25 s), or: convert.py c182 p51d
+python3 -I scripts/fg-aircraft/fetch.py c182 pa28 J3Cub c310 DHC6 p51d A320 f16 t6texan2 b738 B747 B17 f15 fokker100 da40 sr22 pa34 be350 be36
+python3 -I scripts/fg-aircraft/convert.py                 # all twenty (about 40 s), or: convert.py c182 p51d
 node scripts/fg-aircraft/view.cjs                         # PNGs in the scratchpad fg-shots folder
 python3 -I scripts/fg-aircraft/convert.py --inspect c182  # list objects, animations and what happens to them
 ```
