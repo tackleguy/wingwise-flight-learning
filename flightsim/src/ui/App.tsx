@@ -337,7 +337,7 @@ export function App() {
               <img src="./favicon.svg" alt="" width={32} height={32} className="shrink-0" />
               SkyReady Flight Simulator
             </h1>
-            <p className="mt-1 text-sm text-slate-300">Fly ten aircraft — from a Cessna trainer to an airliner — with FlightGear's flight physics, from any airport in the world. Free, in your browser.</p>
+            <p className="mt-1 text-sm text-slate-300">Fly fifteen aircraft — from a Cessna trainer to a Boeing 747 — with FlightGear's flight physics, from any airport in the world. Free, in your browser.</p>
             <p className="mt-3 rounded-md border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">{DISCLAIMER}</p>
 
             {error ? (

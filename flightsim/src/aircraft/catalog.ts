@@ -1,13 +1,14 @@
 /**
- * The hangar: the ten aircraft the simulator offers.
+ * The hangar: the fifteen aircraft the simulator offers.
  *
  * Every aircraft flies with FlightGear's flight-dynamics engine (JSBSim, built from the FlightGear
  * source code — see flightsim/jsbsim/build-flightgear.sh) and looks like the FlightGear aircraft of
  * the same type (3D models converted from FlightGear's hangars — see public/models/fg/CREDITS.md).
  *
  * The flight models are JSBSim's own aircraft files (flightsim/jsbsim/aircraft/<jsbsim>/). Only the
- * Cessna 172P has been tuned and checked against its handbook by this project; the other nine fly
- * as their authors made them. Speeds below are rounded, typical published figures for the type
+ * Cessna 172P has been tuned and checked against its handbook by this project; the other fourteen fly
+ * as their authors made them, apart from the small fixes listed in flightsim/jsbsim/CHANGES.md (no
+ * tuning against published performance). Speeds below are rounded, typical published figures for the type
  * (KIAS) — for learning only, never a substitute for the real aircraft's flight manual.
  *
  * Numbers marked "measured" were read from the flight-model files or measured with the flight
@@ -16,7 +17,7 @@
 import { AIRCRAFT } from "@/core/defaults";
 import type { AircraftSpec } from "@/core/types";
 
-export type AircraftId = "c172p" | "c182" | "pa28" | "J3Cub" | "c310" | "DHC6" | "p51d" | "A320" | "f16" | "t6texan2";
+export type AircraftId = "c172p" | "c182" | "pa28" | "J3Cub" | "c310" | "DHC6" | "p51d" | "A320" | "f16" | "t6texan2" | "b738" | "B747" | "B17" | "f15" | "fokker100";
 export type EngineKind = "piston" | "turboprop" | "jet";
 /** What part of the airframe a non-wheel contact point is (decides the crash message). */
 export type StrikePart = "wing" | "nose" | "tail" | "engine" | "body" | "propeller";
@@ -41,6 +42,13 @@ export interface Aircraft extends AircraftSpec {
   groundStartAglFt: number;
   /** Flap angle of the flight model at full flap (flapNorm = degrees / flapMaxDeg). */
   flapMaxDeg: number;
+  /**
+   * Flight-model flap command (0..1) for each flap lever notch, for flight models whose flap input
+   * is a lever position rather than "degrees / flapMaxDeg" (the 737). Same length as flapDetentsDeg.
+   */
+  flapCmdNorm?: number[];
+  /** Flap notch for take-off (the test pilot and the tips use it; 0 = flaps up). */
+  takeoffFlapIndex?: number;
   /** Flap notch used for a start on short final. */
   finalFlapIndex: number;
   /** Typical cruise speed, KIAS (used for "in the air" starts). */
@@ -380,6 +388,7 @@ export const AIRCRAFT_LIST: readonly Aircraft[] = [
     ],
     fgMirror: [],
     takeoffTrim: 0.6,
+    takeoffFlapIndex: 1,
     realism: "JSBSim's A320 as its authors made it (not tuned by this project). It needs much more speed than the real aircraft to lift off. No fly-by-wire protections, no autopilot.",
   },
   {
@@ -456,6 +465,191 @@ export const AIRCRAFT_LIST: readonly Aircraft[] = [
     fgMirror: [],
     realism: "JSBSim's T-6 Texan II as its authors made it (not tuned by this project).",
   },
+  {
+    // id "b738" = the FlightGear 737-800 3D model; the flight model is JSBSim's "737"
+    id: "b738",
+    name: "Boeing 737",
+    shortName: "Boeing 737",
+    category: "Airliner",
+    blurb: "The world's most-built airliner: a twin-jet for 130 to 190 passengers on short and medium routes.",
+    tips: "Set flaps 5 (press F twice), full thrust, and start pulling at about 145 knots. Keep pulling: this flight model leaves the ground at about 160 knots (a real 737 at about 145). Gear up with G when climbing.",
+    jsbsim: "737",
+    engines: 2,
+    engine: "jet",
+    flapDetentsDeg: [0, 1, 5, 15, 30, 40],
+    // the flight model's flap input is the lever position: its eight steps are flaps 1, 2, 5, 10, 15, 25, 30, 40
+    flapCmdNorm: [0, 0.125, 0.375, 0.625, 0.875, 1],
+    v: { s0: 105, s1: 130, r: 145, x: 160, y: 210, glide: 210, fe: 185, a: 250, no: 300, ne: 340, approach: 135 },
+    usableFuelGal: 5300,
+    maxGrossLb: 138500,
+    emptyWeightLb: 72400,
+    maxRpm: 100,
+    idleRpm: 20,
+    cgHeightFt: 3.69,
+    groundStartAglFt: 4.0,
+    flapMaxDeg: 40,
+    finalFlapIndex: 4,
+    cruiseKt: 250,
+    cruiseThrottle: 0.6,
+    asiMaxKt: 400,
+    stallAlphaDeg: 13,
+    retractableGear: true,
+    tailwheel: false,
+    constantSpeedProp: false,
+    strikes: [],
+    fgMirror: [],
+    takeoffTrim: 0.6,
+    takeoffFlapIndex: 2,
+    realism: "JSBSim's Boeing 737 (not tuned by this project; two technical fixes only). It is sized like a 737-300 'Classic': the 3D model is the longer 737-800 with a wider wing. It needs more speed than the real aircraft to lift off (measured: about 160 knots). No autopilot or flight-management system. Its flight-model file is GPL-licensed.",
+  },
+  {
+    id: "B747",
+    name: "Boeing 747-400",
+    shortName: "Boeing 747",
+    category: "Wide-body airliner",
+    blurb: "The 'Jumbo Jet': four engines, two decks and over 400 passengers. Enormous, heavy and slow to respond.",
+    tips: "Set flaps one notch (F), full thrust on all four engines, and start pulling at about 150 knots. Keep pulling: this flight model leaves the ground at about 170 knots. Gear up with G when climbing.",
+    jsbsim: "B747",
+    engines: 4,
+    engine: "jet",
+    flapDetentsDeg: [0, 15, 30],
+    v: { s0: 120, s1: 150, r: 150, x: 180, y: 250, glide: 230, fe: 180, a: 250, no: 330, ne: 365, approach: 150 },
+    usableFuelGal: 57300,
+    maxGrossLb: 875000,
+    emptyWeightLb: 394000,
+    maxRpm: 100,
+    idleRpm: 20,
+    cgHeightFt: 14.29,
+    groundStartAglFt: 16.3,
+    flapMaxDeg: 30,
+    finalFlapIndex: 1,
+    cruiseKt: 250,
+    cruiseThrottle: 0.6,
+    asiMaxKt: 400,
+    stallAlphaDeg: 13,
+    retractableGear: true,
+    tailwheel: false,
+    constantSpeedProp: false,
+    strikes: [],
+    fgMirror: [],
+    takeoffFlapIndex: 1,
+    realism: "JSBSim's Boeing 747 (not tuned by this project; only its nose-gear spring was stiffened so that it stands level). It flies light, at about 550,000 lb, yet needs more speed than a real 747 to lift off (measured: about 170 knots; a real one this light about 150). Its full flap (30) gives so much lift that it approaches nose-down: use 15. No autopilot. Its flight-model file is GPL-licensed.",
+  },
+  {
+    id: "B17",
+    name: "Boeing B-17G Flying Fortress",
+    shortName: "B-17 Fortress",
+    category: "Warbird bomber",
+    blurb: "The four-engine bomber of World War II: 1,200 hp radial engines, a 104 ft wing and a tailwheel.",
+    tips: "Flaps one notch (F), full power on all four engines, and hold it straight with the rudder. Raise the tail gently and be patient: this flight model needs over a minute and a very long runway to reach about 100 knots and lift off. Gear up with G once climbing.",
+    jsbsim: "B17",
+    engines: 4,
+    engine: "piston",
+    flapDetentsDeg: [0, 15, 30],
+    v: { s0: 75, s1: 85, r: 95, x: 105, y: 120, glide: 120, fe: 128, a: 160, no: 200, ne: 235, approach: 105 },
+    usableFuelGal: 2780,
+    maxGrossLb: 65500,
+    emptyWeightLb: 36100,
+    maxRpm: 2700,
+    idleRpm: 600,
+    cgHeightFt: 7.56,
+    groundStartAglFt: 8.4,
+    flapMaxDeg: 30,
+    finalFlapIndex: 2,
+    cruiseKt: 150,
+    cruiseThrottle: 0.7,
+    asiMaxKt: 260,
+    stallAlphaDeg: 14,
+    retractableGear: true,
+    tailwheel: true,
+    constantSpeedProp: true,
+    strikes: [
+      { unit: 3, part: "wing" },
+      { unit: 4, part: "wing" },
+    ],
+    fgMirror: [],
+    rightAileronFromLeft: true,
+    takeoffFlapIndex: 1,
+    realism: "JSBSim's B-17 with two fixes by this project (the tail wheel steered the wrong way, and the engines had no supercharger, so they gave less than half their power); not tuned. Its simple propeller model gives far too little thrust: it lifts off at a realistic speed (measured: about 100 knots) but takes about 80 seconds to get there (a real B-17 about 40) and climbs slowly.",
+  },
+  {
+    id: "f15",
+    name: "McDonnell Douglas F-15C Eagle",
+    shortName: "F-15 Eagle",
+    category: "Jet fighter",
+    blurb: "A twin-engine air-superiority fighter with afterburners: more thrust than weight, and a huge wing.",
+    tips: "Full throttle lights both afterburners — it accelerates extremely quickly. Pull back from about 140 knots; this flight model lifts off at about 185 knots. Raise the gear (G) straight away.",
+    jsbsim: "f15",
+    engines: 2,
+    engine: "jet",
+    flapDetentsDeg: [0],
+    v: { s0: 110, s1: 120, r: 140, x: 250, y: 330, glide: 210, fe: 120, a: 400, no: 600, ne: 800, approach: 150 },
+    usableFuelGal: 2000,
+    maxGrossLb: 68000,
+    emptyWeightLb: 28000,
+    maxRpm: 100,
+    idleRpm: 30,
+    cgHeightFt: 7.0,
+    groundStartAglFt: 8.1,
+    flapMaxDeg: 1,
+    finalFlapIndex: 0,
+    cruiseKt: 350,
+    cruiseThrottle: 0.3,
+    asiMaxKt: 800,
+    stallAlphaDeg: 30,
+    retractableGear: true,
+    tailwheel: false,
+    constantSpeedProp: false,
+    strikes: [
+      { unit: 3, part: "wing" },
+      { unit: 4, part: "wing" },
+      { unit: 5, part: "tail" },
+      { unit: 6, part: "tail" },
+      { unit: 7, part: "nose" },
+      { unit: 8, part: "body" },
+    ],
+    fgMirror: [],
+    takeoffTrim: 0.6,
+    realism: "JSBSim's F-15 as its authors made it (not tuned by this project). It has no flaps and needs much more speed than the real aircraft to lift off (measured: about 185 knots; a real F-15 about 140–150).",
+  },
+  {
+    id: "fokker100",
+    name: "Fokker 100",
+    shortName: "Fokker 100",
+    category: "Regional airliner",
+    blurb: "A 100-seat Dutch twin-jet with its engines at the tail, built for short, busy routes.",
+    tips: "Set flaps 8 (press F once), full thrust, and start pulling at about 130 knots. Keep pulling: this flight model leaves the ground at about 150 knots. Gear up with G when climbing.",
+    jsbsim: "fokker100",
+    engines: 2,
+    engine: "jet",
+    flapDetentsDeg: [0, 8, 15, 25, 42],
+    v: { s0: 105, s1: 125, r: 130, x: 145, y: 200, glide: 190, fe: 170, a: 250, no: 290, ne: 320, approach: 135 },
+    usableFuelGal: 3530,
+    maxGrossLb: 98000,
+    emptyWeightLb: 54000,
+    maxRpm: 100,
+    idleRpm: 20,
+    cgHeightFt: 7.31,
+    groundStartAglFt: 8.8,
+    flapMaxDeg: 42,
+    finalFlapIndex: 2,
+    cruiseKt: 250,
+    cruiseThrottle: 0.6,
+    asiMaxKt: 400,
+    stallAlphaDeg: 13,
+    retractableGear: true,
+    tailwheel: false,
+    constantSpeedProp: false,
+    strikes: [
+      { unit: 3, part: "wing" },
+      { unit: 4, part: "wing" },
+    ],
+    fgMirror: [],
+    rightAileronFromLeft: true,
+    takeoffTrim: 0.3,
+    takeoffFlapIndex: 1,
+    realism: "JSBSim's Fokker 100 with fixes by this project (its centre of gravity was behind the point that keeps it stable in pitch, and its wing tips were twice too far out); not tuned. It needs more speed than the real aircraft to lift off (measured: about 150 knots; a real one about 135). No autopilot.",
+  },
 ];
 
 export const DEFAULT_AIRCRAFT_ID: AircraftId = "c172p";
@@ -463,4 +657,9 @@ export const DEFAULT_AIRCRAFT_ID: AircraftId = "c172p";
 /** The aircraft with this id (the Cessna 172P for anything unknown). */
 export function getAircraft(id: string | undefined | null): Aircraft {
   return AIRCRAFT_LIST.find((a) => a.id === id) ?? C172P;
+}
+
+/** The flight model's flap command (fcs/flap-cmd-norm, 0..1) for flap lever notch `index`. */
+export function flapCommandNorm(ac: Aircraft, index: number): number {
+  return ac.flapCmdNorm?.[index] ?? (ac.flapDetentsDeg[index] ?? 0) / ac.flapMaxDeg;
 }

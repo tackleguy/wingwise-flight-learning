@@ -144,7 +144,7 @@ emar rcs "$OBJ/libJSBSim.a" "$OBJ"/*.o
 echo "Compiled $(ls "$OBJ"/*.o | wc -l) files from FlightGear $FG_VERSION's JSBSim + SimGear subset"
 
 # ---- 2. the data package --------------------------------------------------------------------
-# Every file under aircraft/, engine/ and systems/ in this folder (the ten aircraft the simulator
+# Every file under aircraft/, engine/ and systems/ in this folder (the fifteen aircraft the simulator
 # offers and the engines/propellers/systems they use). Packaged copies have indentation and blank
 # lines removed (about half the size); nothing else is changed. The readable files are the source.
 DATA="$TMP/data"
@@ -191,10 +191,12 @@ Two small fixes, both the same as later JSBSim releases made, are applied by the
 the turbulence filter history becomes per-aircraft (FGWinds.h/.cpp) and strutils.cxx takes the
 POSIX strerror_r path under Emscripten. Everything else is FlightGear's code as released.
 
-Aircraft data in jsbsim.data: ten aircraft from JSBSim's aircraft collection (JSBSim 1.1.14) —
+Aircraft data in jsbsim.data: fifteen aircraft from JSBSim's aircraft collection (JSBSim 1.1.14) —
 c172p (tuned by the TeachX Flight Simulator project), c182 and pa28 (main-wheel steering fixed),
-J3Cub, c310, DHC6, p51d, A320, f16, t6texan2 (unchanged) — with their engine, propeller and system
-files. The c310 and f16 files declare the GPL; the others carry JSBSim's repository licence.
+737, B747, B17 and fokker100 (small fixes, listed in CHANGES.md), J3Cub, c310, DHC6, p51d, A320,
+f16, t6texan2, f15 (unchanged) — with their engine, propeller and system files (R-1820-97: a
+supercharger added for the B-17). The c310, f16, 737 and B747 files declare the GPL; the others
+carry JSBSim's repository licence.
 The data files, the unmodified originals, the list of changes (CHANGES.md) and the build script
 (build-flightgear.sh) are in the project repository under flightsim/jsbsim/.
 EOF

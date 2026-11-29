@@ -9,8 +9,8 @@ API keys, no accounts. (This list is completed from `docs/notes/` as modules are
 | --- | --- | --- | --- |
 | JSBSim **as bundled in FlightGear 2024.2** (`flightgear/src/FDM/JSBSim`) | Flight physics engine, compiled to WebAssembly by `jsbsim/build-flightgear.sh` (two small bug fixes that later JSBSim releases also made are applied during the build — listed in that script); shipped as a separate replaceable module in `public/jsbsim/` | LGPL-2.1 | https://gitlab.com/flightgear/flightgear · https://github.com/JSBSim-Team/jsbsim |
 | SimGear helper subset shipped with JSBSim 1.1.14 (`src/simgear`: property tree, XML reader, paths) and the expat XML parser inside it | Lets FlightGear's JSBSim run without the full SimGear library | LGPL-2.0-or-later (SimGear) / MIT (expat) | https://pypi.org/project/JSBSim/1.1.14/ |
-| JSBSim aircraft collection (`jsbsim/aircraft/`): c172p (tuned by SkyReady), c182, pa28, J3Cub, c310, DHC6, p51d, A320, f16, t6texan2, with their engine/propeller/system files | Flight models of the ten aircraft. The c182 and pa28 main-wheel steering is fixed (`jsbsim/CHANGES.md`); the others are unmodified | JSBSim's repository licence (LGPL-2.1); **c310 and f16 files declare GPL** | https://pypi.org/project/JSBSim/1.1.14/ |
-| FlightGear aircraft 3D models (c172p from FGData; the other nine from FGAddon) | What the ten aircraft look like (converted to glTF, exterior only, textures resized) — separate data files in `public/models/fg/` | **GPL** (each aircraft's own licence; authors, sources and revisions in `public/models/fg/CREDITS.md`) | https://gitlab.com/flightgear/fgdata · https://sourceforge.net/p/flightgear/fgaddon/ |
+| JSBSim aircraft collection (`jsbsim/aircraft/`): c172p (tuned by SkyReady), c182, pa28, J3Cub, c310, DHC6, p51d, A320, f16, t6texan2, 737, B747, B17, f15, fokker100, with their engine/propeller/system files | Flight models of the fifteen aircraft. Small fixes to c182, pa28, 737, B747, B17 (and its engine R-1820-97) and fokker100 are listed in `jsbsim/CHANGES.md` (originals in `jsbsim/upstream/`); the others are unmodified | JSBSim's repository licence (LGPL-2.1); **c310, f16, 737 and B747 files declare GPL** | https://pypi.org/project/JSBSim/1.1.14/ |
+| FlightGear aircraft 3D models (c172p from FGData; the other fourteen from FGAddon: c182s, PA28, J3Cub, c310, dhc6, p51d, A320-family, f16, Beechcraft-T6-Texan-II, 737-800, 747-400, B-17, F-15, fokker100) | What the fifteen aircraft look like (converted to glTF, exterior only, textures resized) — separate data files in `public/models/fg/` | **GPL** (each aircraft's own licence; authors, sources and revisions in `public/models/fg/CREDITS.md`) | https://gitlab.com/flightgear/fgdata · https://sourceforge.net/p/flightgear/fgaddon/ |
 | CesiumJS | 3D globe (used without Cesium ion) | Apache-2.0 | https://github.com/CesiumGS/cesium |
 | Rapier 3D (`@dimforge/rapier3d-compat` 0.19.3) | Crash physics: the rigid-body simulation of the aircraft after it hits the ground (`src/crash/`; the website's Scenario Simulator uses the same code); downloaded only when needed | Apache-2.0 | https://rapier.rs · https://github.com/dimforge/rapier.js |
 | React, React DOM | User interface | MIT | https://react.dev |
@@ -57,7 +57,7 @@ items above are original to SkyReady. The original SkyReady trainer 3D model (`p
 is kept as a fallback for when a FlightGear model cannot be loaded.
 
 ## About the GPL items
-FlightGear's aircraft 3D models and the c310 and f16 flight-model files are licensed under the GNU
+FlightGear's aircraft 3D models and the c310, f16, 737 and B747 flight-model files are licensed under the GNU
 GPL. They are shipped unchanged in content (the 3D models converted to another file format) as
 separate data files that the simulator loads at run time, together with their licence and a link to
 their source. Anyone may copy and change them under the GPL. (This is the project's understanding

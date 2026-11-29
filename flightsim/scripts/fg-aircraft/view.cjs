@@ -18,7 +18,7 @@ const fs = require("node:fs");
 const ROOT = path.resolve(__dirname, "..", "..");
 // FG_SERVE_ROOT: serve another folder (it must contain node_modules/three, scripts/fg-aircraft and public/models/fg)
 const SERVE = process.env.FG_SERVE_ROOT || ROOT;
-const ALL = ["c172p", "c182", "pa28", "J3Cub", "c310", "DHC6", "p51d", "A320", "f16", "t6texan2"];
+const ALL = ["c172p", "c182", "pa28", "J3Cub", "c310", "DHC6", "p51d", "A320", "f16", "t6texan2", "b738", "B747", "B17", "f15", "fokker100"];
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || `=${d}`).split("=")[1];
 const ids = args.filter((a) => !a.startsWith("--"));
