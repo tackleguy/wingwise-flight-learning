@@ -4,7 +4,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { getAircraft } from "@/aircraft/catalog";
 import { FG_MODELS } from "@/aircraft/fg-models.gen";
-import { Wreck, loadRapier, type Airframe, type PartName, type WreckStart } from "@/crash/wreck";
+import { MAX_DEBRIS, Wreck, loadRapier, type Airframe, type PartName, type WreckStart } from "@/crash/wreck";
 
 type Rapier = Awaited<ReturnType<typeof loadRapier>>;
 let R: Rapier;
@@ -84,6 +84,7 @@ describe("crash physics", () => {
     expect(detached(w)).toEqual([]);
     for (const g of ["gear_left", "gear_right", "gear_nose"] as const) expect(Math.abs(w.clearanceM(g)), g).toBeLessThan(0.05); // on its three wheels
     expect(w.clearanceM("body")).toBeGreaterThan(0.1);
+    expect(w.debris.n).toBe(0); // nothing hit hard: no fragments
     expect(Math.abs(w.pose().pitch)).toBeLessThan(6);
     expect(Math.abs(w.pose().roll)).toBeLessThan(5);
     w.dispose();
@@ -111,6 +112,9 @@ describe("crash physics", () => {
     expect(d).toBeGreaterThan(15);
     expect(d).toBeLessThan(250);
     expect(impacts.some((i) => i.broke)).toBe(true);
+    // some fragments (gear, propeller), far fewer than a dive
+    expect(w.debris.n).toBeGreaterThan(10);
+    expect(w.debris.n).toBeLessThan(MAX_DEBRIS * 0.6);
     w.dispose();
   });
 
@@ -139,6 +143,12 @@ describe("crash physics", () => {
     expect(gone.some((n) => n.startsWith("wing"))).toBe(true);
     // pieces fly off on their own, not all as one lump
     expect(new Set(Object.values(w.carriers())).size).toBeGreaterThanOrEqual(4);
+    // …and it shatters into hundreds of fragments, all lying on the ground in the end
+    expect(w.debris.n).toBeGreaterThan(MAX_DEBRIS * 0.6);
+    expect(w.debris.moving()).toBe(0);
+    let lowest = Infinity;
+    for (let i = 0; i < w.debris.n; i++) lowest = Math.min(lowest, w.debris.pos[i * 3 + 1]!);
+    expect(lowest).toBeGreaterThan(-0.05); // flat test ground at 0 in the physics frame
     expect(impacts.length).toBeGreaterThan(2);
     expect(Math.max(...impacts.map((i) => i.strength))).toBeGreaterThan(0.5);
     for (const p of w.parts) if (!p.hidden) expect(w.clearanceM(p.name), p.name).toBeGreaterThan(-0.3);

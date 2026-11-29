@@ -13,6 +13,8 @@
  */
 import * as THREE from "three";
 import {
+  DEBRIS_COLORS,
+  MAX_DEBRIS,
   Wreck,
   type Airframe,
   type AirframePart,
@@ -329,11 +331,69 @@ export class CrashScene {
   private onSettled: (() => void) | null = null;
   private readonly m4 = new THREE.Matrix4();
   private readonly base = new THREE.Matrix4();
+  /** The crash's fragments: up to MAX_DEBRIS thin shards in one instanced mesh. */
+  private readonly shards: THREE.InstancedMesh;
+  private readonly shardPlaced = new Uint8Array(MAX_DEBRIS);
+  private readonly sq = new THREE.Quaternion();
+  private readonly se = new THREE.Euler();
+  private readonly ss = new THREE.Vector3();
 
   constructor(
     private readonly toWorld: (lat: number, lon: number, altFt: number) => THREE.Vector3,
   ) {
-    this.effects = this.puffs.group;
+    this.effects = new THREE.Group();
+    this.effects.add(this.puffs.group);
+    this.shards = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.35 }),
+      MAX_DEBRIS,
+    );
+    this.shards.count = 0;
+    this.shards.frustumCulled = false; // the fragments spread far beyond the box of the first one
+    const c = new THREE.Color();
+    for (let i = 0; i < MAX_DEBRIS; i++) {
+      const rgb = DEBRIS_COLORS[i % DEBRIS_COLORS.length]!;
+      this.shards.setColorAt(i, c.setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace));
+    }
+    this.effects.add(this.shards);
+  }
+
+  /** Place the fragments (positions from the crash physics; those lying still are left alone). */
+  private placeShards(): void {
+    const w = this.wreck;
+    if (!w) return;
+    const d = w.debris;
+    const f = w.debrisFrame();
+    const c = new THREE.Color();
+    for (let i = 0; i < d.n; i++) {
+      if (d.resting[i] && this.shardPlaced[i]) continue;
+      const j = i * 3;
+      const lat = f.lat0 - d.pos[j + 2]! / 111_120;
+      const lon = f.lon0 + d.pos[j]! / f.mPerDegLon;
+      // (a little up: the drawn terrain and runways can lie above the physics ground)
+      const p = this.toWorld(lat, lon, (d.pos[j + 1]! + 0.22) / M_PER_FT + f.h0Ft);
+      this.se.set(d.rot[j]!, d.rot[j + 1]!, d.rot[j + 2]!);
+      this.sq.setFromEuler(this.se);
+      // (lying still: flat on the ground)
+      // (half as big again as in the physics, so the small ones still show from the orbiting camera)
+      this.ss.set(d.size[j]! * 1.5, Math.max(0.02, d.size[j + 2]! * 1.5), d.size[j + 1]! * 1.5);
+      this.m4.compose(p, this.sq, this.ss);
+      this.shards.setMatrixAt(i, this.m4);
+      if (!this.shardPlaced[i]) {
+        const rgb = DEBRIS_COLORS[d.color[i]!] ?? DEBRIS_COLORS[0]!;
+        this.shards.setColorAt(i, c.setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace));
+        if (this.shards.instanceColor) this.shards.instanceColor.needsUpdate = true;
+      }
+      this.shardPlaced[i] = d.resting[i] ? 1 : 2;
+    }
+    this.shards.count = d.n;
+    this.shards.instanceMatrix.needsUpdate = true;
+  }
+
+  /** How many pieces the aircraft is in now (itself, the pieces that broke off and the fragments). */
+  get pieces(): number {
+    const w = this.wreck;
+    return w ? 1 + w.parts.filter((p) => p.detached).length + w.debris.n : 1;
   }
 
   /** A crash is being simulated. */
@@ -421,6 +481,7 @@ export class CrashScene {
     }
     this.puffs.update(paused ? 0 : dt);
     this.placePieces();
+    this.placeShards();
     return pose;
   }
 
@@ -460,6 +521,8 @@ export class CrashScene {
       node.updateMatrix();
     }
     this.moved.clear();
+    this.shards.count = 0;
+    this.shardPlaced.fill(0);
     this.wreck?.dispose();
     this.wreck = null;
     this.settled = false;
@@ -470,6 +533,8 @@ export class CrashScene {
     this.disposed = true;
     this.reset();
     this.puffs.dispose();
+    this.shards.geometry.dispose();
+    (this.shards.material as THREE.Material).dispose();
     this.thump.close();
   }
 }

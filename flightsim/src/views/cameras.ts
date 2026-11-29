@@ -219,11 +219,19 @@ export class CameraRig {
   watchCrash(sim: Sim): void {
     if (this.mode !== "free") this.setMode("free", sim);
     this.freeStay = false;
-    this.freeElT = 24;
-    this.freeDistT = Math.max(32, this.spanM * 3.2);
+    // from the side and a little behind: the wreck slides on past the fragments it sheds, so the trail
+    // of debris lies behind it and must be in view too
+    this.freeAz = this.freeAzT = norm360(sim.state.headingTrue + 120);
+    this.freeElT = 28;
+    this.freeDistT = Math.max(48, this.spanM * 4.2);
   }
 
   /** The free view's usual angle and distance again (after watching a crash). */
+  /** After a crash: keep the whole crash site in view (it spreads `radiusM` around the point the camera looks at). */
+  frameCrashSite(radiusM: number): void {
+    this.freeDistT = Math.max(48, this.spanM * 4.2, radiusM * 1.7);
+  }
+
   resetFreeOrbit(): void {
     this.freeElT = FREE.elevation;
     this.freeDistT = FREE.distance;

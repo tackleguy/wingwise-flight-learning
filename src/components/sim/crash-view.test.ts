@@ -115,6 +115,7 @@ describe("Scenario Simulator crash physics", () => {
       (pose.lon - m.lon) * 111120 * Math.cos((m.lat * Math.PI) / 180),
     );
     expect(movedM).toBeGreaterThan(3);
+    expect(scene.pieces).toBeGreaterThan(100); // broken off pieces and fragments
     scene.dispose();
   });
 

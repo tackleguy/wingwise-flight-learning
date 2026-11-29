@@ -29,7 +29,7 @@ interface Props {
   look?: { yaw: number; pitch: number };
   className?: string;
   /** After a crash: called once the wreck has come to rest (crash physics). */
-  onCrashSettled?: () => void;
+  onCrashSettled?: (pieces: number) => void;
 }
 
 function latLonFromLocal(origin: { lat: number; lon: number }, eastFt: number, northFt: number) {
@@ -849,10 +849,10 @@ export function World3D({
       const m = engine.crashMotion;
       if (e.type !== "crash" || !m) return;
       crashRpm = engine.getSnapshot().aircraft.rpm;
-      // the camera starts behind the aircraft, a little to its left
-      crashAz = Math.atan2(-Math.sin(toRad(m.heading)), Math.cos(toRad(m.heading))) + 0.6;
+      // the camera starts at the aircraft's side, a little behind: the trail of fragments lies behind the wreck
+      crashAz = Math.atan2(Math.cos(toRad(m.heading)), Math.sin(toRad(m.heading))) + 0.5;
       void crash.start(m, model.fg, model.gearDrop, perf.wingSpanFt * M, terrainElevationFt, () =>
-        settledRef.current?.(),
+        settledRef.current?.(crash.pieces),
       );
     });
     let lastT = performance.now();
@@ -999,8 +999,8 @@ export function World3D({
       model.group.visible = crashCam || mode !== "cockpit";
       if (crashCam) {
         if (!s.paused) crashAz += dt * 0.08;
-        const dist = Math.max(30, (model.fg ? model.fg.spanM : perf.wingSpanFt * M) * 3.2);
-        const el = toRad(24);
+        const dist = Math.max(45, (model.fg ? model.fg.spanM : perf.wingSpanFt * M) * 4.2);
+        const el = toRad(28);
         const off = new THREE.Vector3(
           Math.sin(crashAz) * Math.cos(el),
           Math.sin(el),

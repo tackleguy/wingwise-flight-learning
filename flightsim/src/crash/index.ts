@@ -30,6 +30,8 @@ export interface CrashModule extends SimModule {
   readonly settled: boolean;
   /** Resolves when the crash simulation of the current crash has been built (tests). */
   whenReady(): Promise<void>;
+  /** The middle of the crash site (wreck and fragments) and how far it spreads (m), for the camera; null without a wreck. */
+  focus(): { lat: number; lon: number; radiusM: number } | null;
 }
 
 /** Pieces already broken by what caused the crash. */
@@ -75,7 +77,7 @@ export function createCrash(world: World | null): CrashModule {
     if (settled) return;
     settled = true;
     const piecesOff = wreck ? wreck.parts.filter((p) => p.detached).length : 0;
-    sim.events.emit("crashSettled", { timeSec: sim.state.time, piecesOff });
+    sim.events.emit("crashSettled", { timeSec: sim.state.time, piecesOff, fragments: wreck ? wreck.debris.n : 0 });
   };
 
   const begin = (sim: Sim, info: CrashInfo) => {
@@ -130,6 +132,33 @@ export function createCrash(world: World | null): CrashModule {
     },
     get settled() {
       return settled;
+    },
+    focus() {
+      const w = wreck;
+      if (!w) return null;
+      const p = w.pose();
+      const d = w.debris;
+      const f = w.debrisFrame();
+      // the box round the wreck and most fragments (the farthest few flung ones left out)
+      const px = (p.lon - f.lon0) * f.mPerDegLon;
+      const pz = -(p.lat - f.lat0) * 111_120;
+      const xs = [px];
+      const zs = [pz];
+      for (let i = 0; i < d.n; i++) {
+        xs.push(d.pos[i * 3]!);
+        zs.push(d.pos[i * 3 + 2]!);
+      }
+      const lohi = (v: number[]) => {
+        const o = [...v].sort((a, b) => a - b);
+        const lo = o[Math.floor(o.length * 0.04)]!;
+        const hi = o[Math.min(o.length - 1, Math.ceil(o.length * 0.96))]!;
+        return [Math.min(lo, v[0]!), Math.max(hi, v[0]!)] as const;
+      };
+      const [x0, x1] = lohi(xs);
+      const [z0, z1] = lohi(zs);
+      const cx = (x0 + x1) / 2;
+      const cz = (z0 + z1) / 2;
+      return { lat: f.lat0 - cz / 111_120, lon: f.lon0 + cx / f.mPerDegLon, radiusM: Math.hypot(x1 - x0, z1 - z0) / 2 };
     },
     whenReady() {
       return ready;
@@ -188,6 +217,7 @@ export function createCrash(world: World | null): CrashModule {
           effects?.impact(im.lat, im.lon, im.altMslFt, im.strength);
           if (im.strength > 0.12 || im.broke) sounds?.play(0.25 + im.strength, sim.settings.masterVolume);
         }
+        effects?.debris(w.debris, w.debrisFrame());
         if (w.settled) finish(sim);
         smokeFrom = { lat: p.lat, lon: p.lon, altMslFt: p.altMslFt };
       } else if (w) smokeFrom = w.pose();

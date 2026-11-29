@@ -322,6 +322,146 @@ const mulT3 = (m: M3, v: V3): V3 => [m[0]! * v[0] + m[3]! * v[1] + m[6]! * v[2],
 /** Model (glTF) point → body frame: x_B = z_G, y_B = −x_G, z_B = −y_G. */
 const gltfToBody = (p: V3): V3 => [p[2], -p[0], -p[1]];
 
+// ---------------------------------------------------------------- debris
+
+/** At most this many small fragments per crash. */
+export const MAX_DEBRIS = 1000;
+/**
+ * Colours of the fragments (sRGB 0…1): white and light-grey paint, bare aluminium, dark structure,
+ * black rubber and plastic, tinted window glass — with how often each occurs.
+ */
+export const DEBRIS_COLORS: readonly [number, number, number][] = [
+  [0.93, 0.93, 0.91],
+  [0.78, 0.79, 0.8],
+  [0.62, 0.64, 0.66],
+  [0.33, 0.34, 0.36],
+  [0.08, 0.08, 0.09],
+  [0.25, 0.32, 0.38],
+];
+const DEBRIS_ODDS = [0.45, 0.2, 0.15, 0.1, 0.05, 0.05];
+/** How much a blow to each kind of piece scatters (a crushed fuselage far more than a wheel). */
+const DEBRIS_SHARE: Record<PartKind, number> = {
+  body: 1,
+  fuselage: 0.8,
+  wing: 0.7,
+  wingTip: 0.5,
+  aileron: 0.2,
+  flap: 0.2,
+  stab: 0.4,
+  fin: 0.4,
+  tail: 0.5,
+  elevator: 0.2,
+  rudder: 0.2,
+  propeller: 0.3,
+  gearMain: 0.25,
+  gearNose: 0.25,
+  gearTail: 0.2,
+  gearAll: 0.3,
+};
+
+/**
+ * Small fragments thrown out in a crash — torn skin, glass, rivets and bits of structure: up to
+ * MAX_DEBRIS of them, spawned where pieces hit the ground or break off. They are too many and too small
+ * for the rigid-body engine, so they have simple physics of their own: gravity, air drag (small,
+ * flat pieces flutter down slowly), bouncing and sliding on the same ground grid, then lying still.
+ * Positions are in the physics frame (x east, y up, z south, metres); see `Wreck.debrisFrame()`.
+ */
+export class Debris {
+  /** Fragments so far (the first `n` entries of the arrays). */
+  n = 0;
+  readonly pos = new Float32Array(MAX_DEBRIS * 3);
+  readonly vel = new Float32Array(MAX_DEBRIS * 3);
+  /** Orientation as three angles (rad) and how fast each turns (rad/s). */
+  readonly rot = new Float32Array(MAX_DEBRIS * 3);
+  readonly spin = new Float32Array(MAX_DEBRIS * 3);
+  /** Length, width and thickness, m. */
+  readonly size = new Float32Array(MAX_DEBRIS * 3);
+  /** Index into DEBRIS_COLORS. */
+  readonly color = new Uint8Array(MAX_DEBRIS);
+  /** 1 once it lies still on the ground. */
+  readonly resting = new Uint8Array(MAX_DEBRIS);
+  private seed = 1116;
+
+  constructor(private readonly scale: number) {}
+
+  private rand(): number {
+    this.seed ^= this.seed << 13;
+    this.seed ^= this.seed >>> 17;
+    this.seed ^= this.seed << 5;
+    return (this.seed >>> 0) / 4294967296;
+  }
+
+  /** Throw out `count` fragments at `at`, moving with `vel` plus up to `speed` m/s in random directions (mostly up and out). */
+  spawn(at: V3, vel: V3, count: number, speed: number): void {
+    for (let k = 0; k < count && this.n < MAX_DEBRIS; k++) {
+      const i = this.n++;
+      const a = this.rand() * Math.PI * 2;
+      const up = 0.25 + 0.75 * this.rand();
+      const sp = speed * (0.25 + 0.75 * this.rand());
+      const h = Math.sqrt(1 - up * up);
+      this.pos.set([at[0] + (this.rand() - 0.5) * 0.6, at[1] + 0.2 + this.rand() * 0.4, at[2] + (this.rand() - 0.5) * 0.6], i * 3);
+      // fragments lose most of the speed in the blow that tears them off
+      this.vel.set([vel[0] * 0.4 + Math.cos(a) * h * sp, Math.max(0, vel[1]) * 0.3 + up * sp, vel[2] * 0.4 + Math.sin(a) * h * sp], i * 3);
+      this.rot.set([this.rand() * 6.28, this.rand() * 6.28, this.rand() * 6.28], i * 3);
+      this.spin.set([(this.rand() - 0.5) * 30, (this.rand() - 0.5) * 30, (this.rand() - 0.5) * 30], i * 3);
+      // most fragments are small; a few are big panels
+      const r = this.rand();
+      const len = this.scale * (0.08 + 0.6 * r * r);
+      this.size.set([len, len * (0.3 + 0.7 * this.rand()), Math.max(0.004, len * 0.06)], i * 3);
+      let c = 0;
+      for (let u = this.rand(); c < DEBRIS_ODDS.length - 1 && u > DEBRIS_ODDS[c]!; c++) u -= DEBRIS_ODDS[c]!;
+      this.color[i] = c;
+      this.resting[i] = 0;
+    }
+  }
+
+  /** Advance by `dt` seconds. `groundAt(x, z)` gives the ground height (physics frame). */
+  update(dt: number, groundAt: (x: number, z: number) => number): void {
+    const P = this.pos;
+    const V = this.vel;
+    for (let i = 0; i < this.n; i++) {
+      if (this.resting[i]) continue;
+      const j = i * 3;
+      const size = this.size[j]!;
+      // drag: the smaller and flatter, the more the air slows it (it flutters)
+      const drag = Math.exp(-dt * (0.08 + 0.05 / Math.max(0.02, size)));
+      V[j]! *= drag;
+      V[j + 2]! *= drag;
+      V[j + 1] = (V[j + 1]! - G * dt) * drag;
+      P[j]! += V[j]! * dt;
+      P[j + 1]! += V[j + 1]! * dt;
+      P[j + 2]! += V[j + 2]! * dt;
+      for (let a = 0; a < 3; a++) this.rot[j + a]! += this.spin[j + a]! * dt;
+      const g = groundAt(P[j]!, P[j + 2]!) + Math.max(0.01, this.size[j + 2]!);
+      if (P[j + 1]! <= g) {
+        P[j + 1] = g;
+        if (V[j + 1]! < 0) V[j + 1] = -V[j + 1]! * 0.2;
+        // sliding friction and the spin dying away on the ground
+        const vh = Math.hypot(V[j]!, V[j + 2]!);
+        const dec = 0.9 * G * dt; // small flat bits scrape to a stop quickly
+        const k = vh > dec ? (vh - dec) / vh : 0;
+        V[j]! *= k;
+        V[j + 2]! *= k;
+        const sk = Math.exp(-dt * 8);
+        for (let a = 0; a < 3; a++) this.spin[j + a]! *= sk;
+        if (vh < 0.2 && Math.abs(V[j + 1]!) < 0.4) {
+          this.resting[i] = 1;
+          // lying flat
+          this.rot[j] = 0;
+          this.rot[j + 1] = 0;
+        }
+      }
+    }
+  }
+
+  /** How many are still moving. */
+  moving(): number {
+    let m = 0;
+    for (let i = 0; i < this.n; i++) if (!this.resting[i]) m++;
+    return m;
+  }
+}
+
 // ---------------------------------------------------------------- the wreck
 
 interface PartState {
@@ -360,6 +500,8 @@ const IDENTITY = (): Float64Array => {
 
 export class Wreck {
   readonly parts: PartView[];
+  /** Small fragments thrown out in the crash (up to MAX_DEBRIS). */
+  readonly debris: Debris;
   /** Simulated time since the crash, s. */
   time = 0;
   /** Everything has come to rest (or left the simulated area). */
@@ -399,6 +541,8 @@ export class Wreck {
     this.world = new R.World({ x: 0, y: -G, z: 0 });
     this.world.timestep = H;
     this.queue = new R.EventQueue(true);
+    // fragments scale with the aircraft (a jet liner sheds bigger bits than a trainer)
+    this.debris = new Debris(Math.min(3, Math.max(0.7, Math.cbrt(this.massKg / 1000))));
 
 
     // ---- motion at the moment of the crash, physics frame
@@ -664,6 +808,9 @@ export class Wreck {
       this.attach(p, body);
       p.view.detached = true;
     }
+    // torn metal at the break
+    const bv = body.linvel();
+    this.debris.spawn([t.x + c[0], t.y + c[1], t.z + c[2]], [bv.x, bv.y, bv.z], 10 + Math.round((st.mass / this.massKg) * 300), 4);
   }
 
   /** Advance by `dt` seconds of real time (fixed 1/120 s physics steps). */
@@ -678,6 +825,7 @@ export class Wreck {
       if (this.settled) break;
     }
     if (k === 30) this.acc = 0;
+    for (let left = Math.min(dt, 0.25); left > 1e-6; left -= 1 / 60) this.debris.update(Math.min(left, 1 / 60), (x, z) => this.groundAt(x, z));
     this.updateDeltas();
   }
 
@@ -741,6 +889,20 @@ export class Wreck {
       if ((dv > 0.35 || breaks) && this.time - st.lastImpactAt > 0.25) {
         st.lastImpactAt = this.time;
         this.impacts.push({ ...this.placeOf(st), strength: Math.min(1, dv / 4), part: st.spec.name, broke: breaks });
+        // a hard hit scatters fragments: more and faster the harder the blow
+        // a real blow, not a bump; a crushing blow (a nose-in dive) counts up to four times
+        const violence = Math.max(0, (dv - 1) / 3);
+        const strength = Math.min(1, violence);
+        if (strength > 0) {
+          const b = st.body;
+          const R3 = matrixFromQuat(b.rotation());
+          const c = mul3(R3, st.centre);
+          const t = b.translation();
+          const v = b.linvel();
+          const x = t.x + c[0];
+          const z = t.z + c[2];
+          this.debris.spawn([x, this.groundAt(x, z), z], [v.x, v.y, v.z], Math.round(130 * Math.min(4, violence) * DEBRIS_SHARE[st.kind]), 3 + 12 * strength);
+        }
       }
     }
     // pieces closest to the fuselage first (a broken inner wing takes its tip along)
@@ -775,7 +937,7 @@ export class Wreck {
     }
     if (this.isMoving(this.main)) moving = true;
     this.quietFor = moving ? 0 : this.quietFor + H;
-    if (this.quietFor > 1.2 || this.time > this.maxTime) this.settled = true;
+    if ((this.quietFor > 1.2 && this.debris.moving() === 0) || this.time > this.maxTime) this.settled = true;
   }
 
   private isMoving(b: RBody): boolean {
@@ -893,6 +1055,11 @@ export class Wreck {
       out[st.spec.name] = st.body === this.main ? "body" : top.spec.name;
     }
     return out;
+  }
+
+  /** To place the fragments: physics x east, y up, z south (m) from this point. */
+  debrisFrame(): { lat0: number; lon0: number; h0Ft: number; mPerDegLon: number } {
+    return { lat0: this.lat0, lon0: this.lon0, h0Ft: this.h0 / M_PER_FT, mPerDegLon: this.mPerDegLon };
   }
 
   /** Impacts since the last call (for dust and sounds). */

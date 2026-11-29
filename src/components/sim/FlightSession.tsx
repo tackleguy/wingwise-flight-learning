@@ -323,7 +323,10 @@ function ActiveFlight({
           camera={camera}
           quality={settings.sim.quality}
           className="absolute inset-0"
-          onCrashSettled={() => window.setTimeout(() => finish("crash"), 1200)}
+          onCrashSettled={(pieces) => {
+            if (pieces > 1) pushMessage(`The aircraft came to rest in ${pieces} pieces.`, "warn");
+            window.setTimeout(() => finish("crash"), 1800);
+          }}
         />
 
         {/* Top-left: scenario & objectives */}

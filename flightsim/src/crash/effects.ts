@@ -4,11 +4,12 @@
  * (CesiumJS billboards sized in metres) and the simulator's own synthesised crash sound
  * (src/audio/oneshots.ts) — no recordings.
  */
-import { BillboardCollection, BlendOption, Cartesian3, Color, Matrix4, Transforms, type Billboard } from "cesium";
+import { BillboardCollection, BlendOption, Cartesian3, Color, HeightReference, Matrix4, NearFarScalar, Transforms, VerticalOrigin, type Billboard } from "cesium";
 import { daylight, sunPosition } from "@/core/sun";
 import { createMaster, createShared, type MasterChain, type Shared } from "@/audio/graph";
 import { playOneShot } from "@/audio/oneshots";
 import type { World } from "@/world/world";
+import { DEBRIS_COLORS, MAX_DEBRIS, type Debris } from "./wreck";
 
 const M_PER_FT = 0.3048;
 const MAX = 360;
@@ -45,6 +46,32 @@ function puffSprite(): HTMLCanvasElement {
   return c;
 }
 
+/** A few torn-metal shapes for the fragments (white: each chip is tinted with its own colour). */
+function shardSprites(): HTMLCanvasElement[] {
+  const shapes = [
+    [[0.1, 0.2], [0.9, 0.05], [0.75, 0.7], [0.3, 0.95], [0.05, 0.6]],
+    [[0.05, 0.4], [0.6, 0.1], [0.95, 0.5], [0.4, 0.9]],
+    [[0.2, 0.05], [0.95, 0.3], [0.8, 0.95], [0.1, 0.75]],
+    [[0.0, 0.5], [0.5, 0.0], [1.0, 0.35], [0.7, 0.6], [0.95, 1.0], [0.2, 0.85]],
+  ];
+  return shapes.map((pts) => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 32;
+    const g = c.getContext("2d");
+    if (g) {
+      const grad = g.createLinearGradient(0, 0, 32, 32);
+      grad.addColorStop(0, "rgba(255,255,255,1)");
+      grad.addColorStop(1, "rgba(200,200,200,1)");
+      g.fillStyle = grad;
+      g.beginPath();
+      pts.forEach(([x, y], i) => (i ? g.lineTo(x! * 31 + 0.5, y! * 31 + 0.5) : g.moveTo(x! * 31 + 0.5, y! * 31 + 0.5)));
+      g.closePath();
+      g.fill();
+    }
+    return c;
+  });
+}
+
 /** Repeatable pseudo-random numbers (so a replayed crash looks the same). */
 function rng(seed: number): () => number {
   let s = seed >>> 0 || 1;
@@ -58,6 +85,8 @@ function rng(seed: number): () => number {
 
 export class CrashEffects {
   private readonly bbs: BillboardCollection;
+  /** The fragments: solid chips in their own collection (drawn with the solid things, not with the see-through dust). */
+  private readonly chipBbs: BillboardCollection;
   private readonly puffs: Puff[] = [];
   private readonly free: Billboard[] = [];
   private readonly rand = rng(20261116);
@@ -65,6 +94,11 @@ export class CrashEffects {
   private smokeAcc = 0;
   private light = 1;
   private readonly enu = new Matrix4();
+  /** The crash's fragments: one chip each (spinning, foreshortened as it tumbles). */
+  private readonly chips: Billboard[] = [];
+  private readonly chipPlaced = new Uint8Array(MAX_DEBRIS);
+  private chipsShown = 0;
+  private readonly chipPos = new Cartesian3();
   private readonly color = new Color();
   private readonly v = new Cartesian3();
 
@@ -73,6 +107,49 @@ export class CrashEffects {
     world.scene.primitives.add(this.bbs);
     const sprite = puffSprite();
     for (let i = 0; i < MAX; i++) this.free.push(this.bbs.add({ image: sprite, show: false, sizeInMeters: true, width: 1, height: 1, position: new Cartesian3() }));
+    this.chipBbs = new BillboardCollection({ scene: world.scene });
+    world.scene.primitives.add(this.chipBbs);
+    const shards = shardSprites();
+    // (pulled a little towards the camera, so chips lying in the grass are not lost in the terrain surface)
+    for (let i = 0; i < MAX_DEBRIS; i++)
+      // sized in pixels (shrinking with distance) so even small fragments show as specks from the outside camera
+      this.chips.push(this.chipBbs.add({ image: shards[i % shards.length]!, show: false, width: 4, height: 4, position: new Cartesian3(), eyeOffset: new Cartesian3(0, 0, -0.8), verticalOrigin: VerticalOrigin.BOTTOM, scaleByDistance: new NearFarScalar(15, 2, 400, 0.35) }));
+  }
+
+  /**
+   * Draw the crash's fragments. `f` turns their physics coordinates (x east, y up, z south, m) into
+   * latitude, longitude and height. Fragments lying still are not moved again.
+   */
+  debris(d: Debris, f: { lat0: number; lon0: number; h0Ft: number; mPerDegLon: number }): void {
+    for (let i = 0; i < d.n; i++) {
+      const bb = this.chips[i]!;
+      if (d.resting[i] && this.chipPlaced[i]) continue;
+      const j = i * 3;
+      const lat = f.lat0 - d.pos[j + 2]! / 111_120;
+      const lon = f.lon0 + d.pos[j]! / f.mPerDegLon;
+      bb.position = Cartesian3.fromDegrees(lon, lat, d.pos[j + 1]! + f.h0Ft * M_PER_FT, undefined, this.chipPos);
+      bb.rotation = d.rot[j]!;
+      // pixels at about 30 m (at least a few, whatever the size)
+      const len = Math.max(3, d.size[j]! * 30);
+      bb.width = len;
+      bb.height = Math.max(2, d.size[j + 1]! * 30 * Math.abs(Math.cos(d.rot[j + 1]!)));
+      if (!bb.show) {
+        const c = DEBRIS_COLORS[d.color[i]!] ?? DEBRIS_COLORS[0]!;
+        this.color.red = c[0] * this.light;
+        this.color.green = c[1] * this.light;
+        this.color.blue = c[2] * this.light;
+        this.color.alpha = d.color[i] === DEBRIS_COLORS.length - 1 ? 0.75 : 1;
+        bb.color = this.color;
+        bb.show = true;
+      }
+      if (d.resting[i]) {
+        // lying still: glued to the terrain as drawn (near runways the physics ground is flattened and
+        // can lie below the drawn surface, which would hide the chip)
+        bb.heightReference = HeightReference.CLAMP_TO_GROUND;
+        this.chipPlaced[i] = 1;
+      }
+    }
+    this.chipsShown = Math.max(this.chipsShown, d.n);
   }
 
   /** Light at the crash (0 night … 1 day): dust and smoke are not lit from inside. */
@@ -159,6 +236,12 @@ export class CrashEffects {
 
   /** Remove everything (a new flight). */
   clear(): void {
+    for (let i = 0; i < this.chipsShown; i++) {
+      this.chips[i]!.show = false;
+      this.chips[i]!.heightReference = HeightReference.NONE;
+    }
+    this.chipsShown = 0;
+    this.chipPlaced.fill(0);
     for (const p of this.puffs) {
       p.bb.show = false;
       this.free.push(p.bb);
@@ -171,6 +254,7 @@ export class CrashEffects {
   destroy(): void {
     this.clear();
     this.world.scene.primitives.remove(this.bbs);
+    this.world.scene.primitives.remove(this.chipBbs);
   }
 }
 

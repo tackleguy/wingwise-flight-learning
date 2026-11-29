@@ -151,7 +151,12 @@ export function App() {
         offs.push(sim.events.on("message", (m) => setToast(m.text)));
         offs.push(sim.events.on("pause", (p) => setPaused(p.paused)));
         offs.push(sim.events.on("crash", (c) => setToast(`Crash: ${c.reason}`)));
-        offs.push(sim.events.on("crashSettled", () => setToast("The aircraft has come to rest. Press R to restart on short final, or M for the menu.")));
+        offs.push(
+          sim.events.on("crashSettled", (e) => {
+            const pieces = 1 + e.piecesOff + e.fragments;
+            setToast(`The aircraft has come to rest${pieces > 1 ? ` in ${pieces} pieces` : ""}. Press R to restart on short final, or M for the menu.`);
+          }),
+        );
         offs.push(sim.events.on("stall", () => setToast("STALL — lower the nose, add full power, level the wings.")));
         mods.current = { rt, weather, sky, views, training };
         (window as unknown as { skyready: unknown }).skyready = { rt, sim, world, weather, sky, views };

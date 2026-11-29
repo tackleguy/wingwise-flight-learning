@@ -407,7 +407,7 @@ export interface SimEvents {
   touchdown: TouchdownInfo;
   crash: CrashInfo;
   /** After a crash: the wreck has come to rest (src/crash). */
-  crashSettled: { timeSec: number; piecesOff: number };
+  crashSettled: { timeSec: number; piecesOff: number; fragments: number };
   stall: { kcas: number; altMslFt: number };
   stallRecovered: { altitudeLostFt: number };
   engineStart: Record<string, never>;

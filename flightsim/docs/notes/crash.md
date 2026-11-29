@@ -71,6 +71,21 @@ body grinding along the ground loses spin (`CONTACT_SPIN_DAMPING`, the crumpling
 small surfaces only shake loose in violent blows (`SHOCK`); propellers are discs. After a crash the
 World Flight Simulator hides the aircraft-shaped shadow (it would show wings that are gone).
 
+### About 1,000 pieces: fragments (November 2026)
+
+Besides the ~18 pieces of the model, a crash now throws out up to 1,000 small fragments (`Debris` in
+`src/crash/wreck.ts`, `MAX_DEBRIS`): torn skin, glass, rubber and bits of structure in paint, metal,
+dark and glass colours. They come where something hits the ground hard (more and faster the harder the
+blow: a crushed fuselage scatters far more than a wheel — `DEBRIS_SHARE`; a nose-in dive counts up to
+four times) and where a piece breaks off. They are too many for Rapier, so they have simple physics of
+their own (gravity, air drag that makes small flat bits flutter, bouncing and scraping to a stop on
+the same ground grid), and the wreck is only "at rest" once they lie still too. A steep dive ends in
+about 1,000 pieces, a hard landing in a few hundred, standing still in one. Drawn as chips in the World
+Flight Simulator (Cesium billboards sized in pixels, glued to the drawn terrain once they lie still) and
+as small 3D boxes in the Scenario Simulator (one three.js InstancedMesh). The outside camera looks at
+the middle of the whole crash site — the wreck slides on past the fragments it sheds — and the message
+says how many pieces it came to rest in.
+
 ## 2. Decisions
 
 See `DECISIONS.md` → "Crash physics". In short: Rapier (maintained, CCD, small enough, Apache-2.0)

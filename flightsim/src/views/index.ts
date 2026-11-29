@@ -12,6 +12,7 @@ import { clamp } from "@/core/math";
 import type { Sim } from "@/core/sim";
 import type { SimEvents, SpawnResult } from "@/core/types";
 import type { World } from "@/world/world";
+import type { CrashModule } from "@/crash";
 import { AircraftVisual } from "./aircraft";
 import type { TowerSite, ViewMode, ViewsModule } from "./api";
 import { CameraRig, GLARE_SHIELD_DEPRESSION_DEG } from "./cameras";
@@ -28,6 +29,8 @@ export function createViews(world: World): ViewsModule {
   const rig = new CameraRig(world);
   const lead = new StepLead();
   const pose: RenderPose = { lat: 0, lon: 0, altMslFt: 0, headingTrue: 0, pitch: 0, roll: 0 };
+  /** Where the camera looks after a crash (the middle of the crash site). */
+  const camPose: RenderPose = { lat: 0, lon: 0, altMslFt: 0, headingTrue: 0, pitch: 0, roll: 0 };
   const listeners = new Set<() => void>();
   let sim: Sim | null = null;
   let offs: (() => void)[] = [];
@@ -202,7 +205,18 @@ export function createViews(world: World): ViewsModule {
       if (!s.lastSpawn) return; // nothing to show yet
       const running = !s.paused && !s.spawning && !s.state.crash;
       predictPose(s.state, lead.update(s.state.time, dtReal, s.timeScale, running), pose);
-      rig.update(s, pose, dtReal);
+      // after a crash the outside camera looks at the middle of the crash site (wreck and fragments)
+      const site = s.state.crash && modeBeforeCrash ? s.module<CrashModule>("crash")?.focus() : null;
+      if (site) {
+        camPose.lat = site.lat;
+        camPose.lon = site.lon;
+        camPose.altMslFt = pose.altMslFt;
+        camPose.headingTrue = pose.headingTrue;
+        camPose.pitch = 0;
+        camPose.roll = 0;
+        rig.frameCrashSite(site.radiusM);
+      }
+      rig.update(s, site ? camPose : pose, dtReal);
       aircraft.setInterior(rig.interior);
       aircraft.update(s, pose, dtReal);
     },
