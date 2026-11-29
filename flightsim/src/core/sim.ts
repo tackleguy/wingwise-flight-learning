@@ -10,7 +10,7 @@ import type { WorldData } from "@/data/world-data";
 import { FlightModel, loadJsbsim, type FdmInputs, type JsbsimModule } from "@/physics/jsbsim";
 import type { ElevationService } from "@/world/elevation";
 import { cloudDensityAt } from "./clouds";
-import { getAircraft, type Aircraft, type StrikePart } from "@/aircraft/catalog";
+import { flapCommandNorm, getAircraft, type Aircraft, type StrikePart } from "@/aircraft/catalog";
 import { DEFAULT_SETTINGS, defaultControls, defaultEnvironment, initialState } from "./defaults";
 import { EventBus } from "./events";
 import { magneticVariation } from "./magvar";
@@ -268,7 +268,7 @@ export class Sim {
         fuelRightGal: this.loading.fuelRightGal,
         payloadLb: this.loading.payloadLb,
         gammaDeg: plan.gammaDeg,
-        flapNorm: (ac.flapDetentsDeg[c.flapIndex] ?? 0) / ac.flapMaxDeg,
+        flapNorm: flapCommandNorm(ac, c.flapIndex),
         windDirTrue: windAt(this.env, altFtMsl).dirTrue,
         windKt: windAt(this.env, altFtMsl).kt,
         seaLevelPressureInHg: modelSeaLevelPressureInHg(this.env),
@@ -377,7 +377,7 @@ export class Sim {
     f.throttle = c.throttle;
     f.mixture = c.mixture;
     const ac = this.aircraft;
-    f.flapNorm = (ac.flapDetentsDeg[c.flapIndex] ?? 0) / ac.flapMaxDeg;
+    f.flapNorm = flapCommandNorm(ac, c.flapIndex);
     f.gearDown = c.gearDown;
     const pb = c.parkingBrake ? 1 : 0;
     f.brakeLeft = Math.max(c.brakeLeft, pb);

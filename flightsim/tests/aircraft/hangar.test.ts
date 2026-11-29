@@ -1,5 +1,5 @@
 /**
- * The hangar: every one of the ten aircraft must load in FlightGear's flight-dynamics engine, stand
+ * The hangar: every one of the fifteen aircraft must load in FlightGear's flight-dynamics engine, stand
  * still on the runway with the engine running, take off and climb under a simple test pilot, fly
  * hands-off after an "in the air" start, and start on short final — all through the real simulator
  * core (the same code the browser runs), on flat ground at San Francisco International.
@@ -57,11 +57,12 @@ describe.each(AIRCRAFT_LIST.map((a) => [a.id, a.name] as const))("%s (%s)", (id)
     const c = sim.controls;
     const hdg = s.headingTrue;
     c.parkingBrake = false;
-    if (id === "A320") c.flapIndex = 1;
+    c.flapIndex = ac.takeoffFlapIndex ?? 0;
     c.throttle = 1;
     let liftoffKt = 0;
-    for (let t = 0; t < 120 && !s.crash; t += 0.05) {
-      pilot(sim, hdg, ac.v.r, ac.id === "A320" || ac.id === "f16" ? 10 : 8, ac.tailwheel);
+    // (up to 3 minutes: the B-17 flight model needs about 80 s to lift off and then climbs slowly)
+    for (let t = 0; t < 180 && !s.crash; t += 0.05) {
+      pilot(sim, hdg, ac.v.r, ac.engine === "jet" ? 10 : 8, ac.tailwheel);
       sim.advance(0.05);
       if (!liftoffKt && s.aglFt > 20) liftoffKt = s.kcas;
       if (liftoffKt && s.aglFt > 200) break;

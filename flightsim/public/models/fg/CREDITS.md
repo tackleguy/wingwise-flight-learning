@@ -90,6 +90,46 @@ repository.
 - Version: r21799 (folder last changed in r18616)
 - Converted to glTF (textures resized, exterior only) by the SkyReady project.
 
+## b738.glb — Boeing 737-800 (FlightGear 737-800)
+
+- Authors: David Culp (FDM), Syd Adams (glass instruments), Innis Cunningham (3D and panel), Michael Soitanen (current development)
+- Licence: GPL-2.0 (LICENSE file in the aircraft folder)
+- Source: https://sourceforge.net/p/flightgear/fgaddon/HEAD/tree/trunk/Aircraft/737-800/
+- Version: r21799 (folder last changed in r15164)
+- Converted to glTF (textures resized, exterior only) by the SkyReady project.
+
+## B747.glb — Boeing 747-400 (FlightGear 747-400, Boeing house livery)
+
+- Authors: Gijs de Rooy (main developer), Jonathan Redpath (FDM), Ivan Ngeow (2D panels, electric and hydraulic systems), Markus Bulik (autopilot), Alexander Barrett (sounds), Ron Jensen (body gear steering) (747-400-set.xml)
+- Licence: GPL-2.0 (COPYING file in the aircraft folder)
+- Source: https://sourceforge.net/p/flightgear/fgaddon/HEAD/tree/trunk/Aircraft/747-400/
+- Version: r21805 (folder last changed in r21475)
+- Converted to glTF (textures resized, exterior only) by the SkyReady project.
+
+## B17.glb — Boeing B-17G Flying Fortress (FlightGear B-17)
+
+- Authors: Emmanuel Baranger (3D, FDM)
+- Licence: GPL-2.0 (COPYING file in the aircraft folder)
+- Source: https://sourceforge.net/p/flightgear/fgaddon/HEAD/tree/trunk/Aircraft/B-17/
+- Version: r21805 (folder last changed in r19636)
+- Converted to glTF (textures resized, exterior only) by the SkyReady project.
+
+## f15.glb — McDonnell Douglas F-15C Eagle (FlightGear F-15, livery USAF 80-0007), clean (no stores)
+
+- Authors: Richard Harrison, Enrique Laso, Nikolai V. Chr., Joshua Davidson (f15-common.xml); cockpit textures by GeneB (README.txt)
+- Licence: no licence file in the aircraft folder; distributed in FlightGear's FGAddon repository under the GNU GPL
+- Source: https://sourceforge.net/p/flightgear/fgaddon/HEAD/tree/trunk/Aircraft/F-15/
+- Version: r21805 (folder last changed in r20756)
+- Converted to glTF (textures resized, exterior only) by the SkyReady project.
+
+## fokker100.glb — Fokker 100 (FlightGear fokker100)
+
+- Authors: Erik Hofman (original author), Michel Maia, Isaias V. Prestes, Thomas Ito-Haigh; instruments by Gary R. Neely, Emmanuel Baranger, Syd Adams, XSaint, Alexis Bory (README.txt)
+- Licence: GPL-2.0 (LICENCE.txt and README.txt in the aircraft folder)
+- Source: https://sourceforge.net/p/flightgear/fgaddon/HEAD/tree/trunk/Aircraft/fokker100/
+- Version: r21805 (folder last changed in r15347)
+- Converted to glTF (textures resized, exterior only) by the SkyReady project.
+
 # Extra models (no JSBSim flight model; Scenario Simulator)
 
 ## da40.glb — Diamond DA40 NG (FlightGear DA40, default livery OE-DWS)
@@ -122,14 +162,6 @@ repository.
 - Licence: GPL-2.0 (COPYING file in the aircraft folder)
 - Source: https://sourceforge.net/p/flightgear/fgaddon/HEAD/tree/trunk/Aircraft/Beechcraft-King-Air/
 - Version: r21799 (folder last changed in r21192)
-- Converted to glTF (textures resized, exterior only) by the SkyReady project.
-
-## b738.glb — Boeing 737-800 (FlightGear 737-800)
-
-- Authors: David Culp (FDM), Syd Adams (glass instruments), Innis Cunningham (3D and panel), Michael Soitanen (current development)
-- Licence: GPL-2.0 (LICENSE file in the aircraft folder)
-- Source: https://sourceforge.net/p/flightgear/fgaddon/HEAD/tree/trunk/Aircraft/737-800/
-- Version: r21799 (folder last changed in r15164)
 - Converted to glTF (textures resized, exterior only) by the SkyReady project.
 
 ## be36.glb — Mooney M20M (FlightGear Mooney-M-20) - stand-in for the Beechcraft Bonanza A36

@@ -48,7 +48,8 @@ width just ahead of and behind the wing, the tail from the stabiliser or fin lea
 nodes go with the piece under them. Each piece's nodes and area-weighted collision box are written as
 `crash` into `fg-models.gen.ts`. Check by eye: `node scripts/fg-aircraft/view.cjs --views=parts`
 (each piece in its own colour, pulled apart). Per-aircraft overrides: `cfg["crash_split"]`
-(`fuselageHalfWidth`, `tailStartZ`).
+(`fuselageHalfWidth`, `tailStartZ`, `wingBand` = [aft, front] glTF z of the wing for strongly swept wings,
+`podMinX` = the |x| beyond which engine nacelles go with the wing; the 737, 747 and B-17 use them).
 
 ## What the converter does
 

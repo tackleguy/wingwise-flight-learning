@@ -37,7 +37,7 @@ export interface FgCrashMeta {
   parts: Record<string, { nodes: string[]; min: [number, number, number]; max: [number, number, number]; parent?: string; retractable?: boolean } | undefined>;
 }
 
-export const FG_MODELS: Record<"c172p"|"c182"|"pa28"|"J3Cub"|"c310"|"DHC6"|"p51d"|"A320"|"f16"|"t6texan2", FgModelMeta> = {
+export const FG_MODELS: Record<"c172p"|"c182"|"pa28"|"J3Cub"|"c310"|"DHC6"|"p51d"|"A320"|"f16"|"t6texan2"|"b738"|"B747"|"B17"|"f15"|"fokker100", FgModelMeta> = {
   c172p: {
     url: "models/fg/c172p.glb",
     source: {
@@ -1490,6 +1490,734 @@ export const FG_MODELS: Record<"c172p"|"c182"|"pa28"|"J3Cub"|"c310"|"DHC6"|"p51d
           nodes: ["rudder"],
           min: [-0.03, -0.457, -5.922],
           max: [0.03, 1.079, -5.034],
+          parent: "fin"
+        }
+      }
+    }
+  },
+  b738: {
+    url: "models/fg/b738.glb",
+    source: {
+      aircraft: "Boeing 737-800 (FlightGear 737-800)",
+      revision: "r21799 (folder last changed in r15164)",
+      licence: "GPL-2.0 (LICENSE file in the aircraft folder)",
+      authors: "David Culp (FDM), Syd Adams (glass instruments), Innis Cunningham (3D and panel), Michael Soitanen (current development)",
+      page: "https://sourceforge.net/p/flightgear/fgaddon/HEAD/tree/trunk/Aircraft/737-800/"
+    },
+    lengthM: 39.421,
+    spanM: 35.691,
+    heightM: 12.927,
+    bounds: [[-17.845, -1.118, -19.551], [17.845, 11.809, 19.87]],
+    eye: [0.51, 3.171, 17.24],
+    wheels: {
+      mainLeft: [2.878, -1.118, -0.229],
+      nose: [-0.002, -0.952, 15.558],
+      mainRight: [-2.878, -1.118, -0.229]
+    },
+    propellers: [],
+    parts: ["body", "fuselage_rear", "wing_left_inner", "wing_left_outer", "wing_right_inner", "wing_right_outer", "stab", "fin", "gear_retract_left", "gear_retract_right", "gear_retract_nose", "gear_retract", "aileron_left", "aileron_right", "elevator_left", "elevator_right", "elevator", "flap_left", "flap_right", "rudder"],
+    retractableGear: true,
+    triangles: 24972,
+    bytes: 928168,
+    notes: "Aligned on the JSBSim main-gear contact points; the nose wheel then differs from the JSBSim nose contact by -334 cm fore/aft (+ = model wheel further aft) and +17 cm vertically (+ = model tyre higher). FlightGear's default 737-800 paint is plain white (airline liveries are optional); the wings are untextured. The flight model (JSBSim 737) is a shorter 737 'Classic' (span 28.9 m, wheelbase 12.4 m): the 737-800 model is longer and wider. Slats and engine fans are static. Main-gear track: model 5.76 m, JSBSim 5.08 m. elevator: two halves with swept hinges: turning this node moves both about one lateral axis (approximate); elevator_left / elevator_right have the exact hinges. Flaps: FlightGear moves them with a rotation plus a translation (Fowler-type); the flap nodes use the single pivot that gives FG's position at full flap (in between it is approximate). Model span 35.69 m vs JSBSim wingspan 28.86 m (+24%).",
+    crash: {
+      fuselageHalfWidth: 1.862,
+      wingBand: [-5.32, 4.7],
+      tailStartZ: -12.5,
+      rearStartZ: -5.57,
+      wingSplitX: 9.157,
+      parts: {
+        body: {
+          nodes: ["body"],
+          min: [-2.44, 0.341, -5.223],
+          max: [2.44, 4.451, 18.82]
+        },
+        fuselage_rear: {
+          nodes: ["fuselage_rear"],
+          min: [-1.816, 0.597, -17.726],
+          max: [1.837, 5.619, -5.57],
+          parent: "body"
+        },
+        wing_left_inner: {
+          nodes: ["wing_left_inner"],
+          min: [2.43, -0.25, -1.975],
+          max: [9.157, 2.327, 6.151],
+          parent: "body"
+        },
+        wing_left_outer: {
+          nodes: ["wing_left_outer"],
+          min: [9.157, 2.053, -4.951],
+          max: [17.775, 4.566, 0.507],
+          parent: "wing_left_inner"
+        },
+        wing_right_inner: {
+          nodes: ["wing_right_inner"],
+          min: [-9.157, -0.25, -1.975],
+          max: [-2.43, 2.328, 6.151],
+          parent: "body"
+        },
+        wing_right_outer: {
+          nodes: ["wing_right_outer"],
+          min: [-17.775, 2.053, -4.951],
+          max: [-9.157, 4.566, 0.506],
+          parent: "wing_right_inner"
+        },
+        stab: {
+          nodes: ["stab"],
+          min: [-5.839, 2.638, -19.281],
+          max: [5.811, 4.659, -12.575],
+          parent: "fuselage_rear"
+        },
+        fin: {
+          nodes: ["fin"],
+          min: [-0.398, 4.004, -18.875],
+          max: [0.393, 11.77, -12.578],
+          parent: "fuselage_rear"
+        },
+        gear_left: {
+          nodes: ["gear_retract_left"],
+          min: [1.902, -1.115, -0.737],
+          max: [3.471, 1.29, 0.28],
+          parent: "body",
+          retractable: true
+        },
+        gear_nose: {
+          nodes: ["gear_retract_nose"],
+          min: [-0.449, -0.943, 15.168],
+          max: [0.508, 0.875, 17.191],
+          parent: "body",
+          retractable: true
+        },
+        gear_right: {
+          nodes: ["gear_retract_right"],
+          min: [-3.499, -1.115, -0.737],
+          max: [-1.902, 1.29, 0.28],
+          parent: "body",
+          retractable: true
+        },
+        aileron_left: {
+          nodes: ["aileron_left"],
+          min: [10.58, 2.263, -3.834],
+          max: [14.092, 2.73, -2.404],
+          parent: "wing_left_outer"
+        },
+        aileron_right: {
+          nodes: ["aileron_right"],
+          min: [-14.092, 2.263, -3.834],
+          max: [-10.58, 2.73, -2.404],
+          parent: "wing_right_outer"
+        },
+        elevator: {
+          nodes: ["elevator"],
+          min: [-5.081, 3.457, -19.11],
+          max: [5.053, 4.495, -16.98],
+          parent: "stab"
+        },
+        flap_left: {
+          nodes: ["flap_left"],
+          min: [1.804, 1.154, -2.697],
+          max: [10.581, 2.348, -0.594],
+          parent: "wing_left_inner"
+        },
+        flap_right: {
+          nodes: ["flap_right"],
+          min: [-10.581, 1.154, -2.697],
+          max: [-1.804, 2.348, -0.594],
+          parent: "wing_right_inner"
+        },
+        rudder: {
+          nodes: ["rudder"],
+          min: [-0.146, 4.038, -19.348],
+          max: [0.157, 11.712, -16.137],
+          parent: "fin"
+        }
+      }
+    }
+  },
+  B747: {
+    url: "models/fg/B747.glb",
+    source: {
+      aircraft: "Boeing 747-400 (FlightGear 747-400, Boeing house livery)",
+      revision: "r21805 (folder last changed in r21475)",
+      licence: "GPL-2.0 (COPYING file in the aircraft folder)",
+      authors: "Gijs de Rooy (main developer), Jonathan Redpath (FDM), Ivan Ngeow (2D panels, electric and hydraulic systems), Markus Bulik (autopilot), Alexander Barrett (sounds), Ron Jensen (body gear steering) (747-400-set.xml)",
+      page: "https://sourceforge.net/p/flightgear/fgaddon/HEAD/tree/trunk/Aircraft/747-400/"
+    },
+    lengthM: 70.943,
+    spanM: 65.416,
+    heightM: 19.979,
+    bounds: [[-32.708, -5.339, -43.138], [32.708, 14.64, 27.805]],
+    eye: [0.55, 4.086, 22.057],
+    wheels: {
+      nose: [0.0, -5.339, 19.998],
+      mainLeft: [3.711, -4.877, -5.766],
+      mainRight: [-3.711, -4.877, -5.766]
+    },
+    propellers: [],
+    parts: ["body", "fuselage_rear", "wing_left_inner", "wing_left_outer", "wing_right_inner", "wing_right_outer", "stab", "fin", "gear_retract_left", "gear_retract_right", "gear_retract_nose", "gear_retract", "aileron_left_1", "aileron_left_2", "aileron_left", "aileron_right_1", "aileron_right_2", "aileron_right", "elevator_left", "elevator_right", "elevator", "flap_left_1", "flap_left_2", "flap_left_3", "flap_left", "flap_right_1", "flap_right_2", "flap_right_3", "flap_right", "rudder"],
+    retractableGear: true,
+    triangles: 24926,
+    bytes: 1337792,
+    notes: "Aligned on the JSBSim main-gear contact points; the nose wheel then differs from the JSBSim nose contact by +365 cm fore/aft (+ = model wheel further aft) and -72 cm vertically (+ = model tyre higher). Spoilers, slats, the engine fans and the wing bending are static. gear_retract also holds the gear doors: hiding it with the gear up leaves the wheel-bay openings visible. Main-gear track: model 7.42 m, JSBSim 11.00 m. aileron_left: several segments: turning this node moves them all about the hinge of aileron_left_1 (exact for it, approximate for the others); the children have exact hinges. aileron_right: several segments: turning this node moves them all about the hinge of aileron_right_1 (exact for it, approximate for the others); the children have exact hinges. elevator: two halves with swept hinges: turning this node moves both about one lateral axis (approximate); elevator_left / elevator_right have the exact hinges. Flaps: FlightGear moves them with a rotation plus a translation (Fowler-type); the flap nodes use the single pivot that gives FG's position at full flap (in between it is approximate). flap_left: several segments: turning this node moves them all about the hinge of flap_left_1 (exact for it, approximate for the others); the children have exact hinges. flap_right: several segments: turning this node moves them all about the hinge of flap_right_1 (exact for it, approximate for the others); the children have exact hinges.",
+    crash: {
+      fuselageHalfWidth: 3.3,
+      wingBand: [-23.11, 6.4],
+      tailStartZ: -31.747,
+      rearStartZ: -23.36,
+      wingSplitX: 16.648,
+      parts: {
+        body: {
+          nodes: ["body"],
+          min: [-3.661, -2.633, -22.993],
+          max: [3.661, 5.33, 26.708]
+        },
+        fuselage_rear: {
+          nodes: ["fuselage_rear"],
+          min: [-2.979, -1.257, -40.143],
+          max: [2.98, 8.626, -23.36],
+          parent: "body"
+        },
+        wing_left_inner: {
+          nodes: ["wing_left_inner"],
+          min: [7.135, -3.604, -12.213],
+          max: [16.648, 0.662, 1.408],
+          parent: "body"
+        },
+        wing_left_outer: {
+          nodes: ["wing_left_outer"],
+          min: [16.648, -2.957, -22.187],
+          max: [32.668, 3.457, -6.071],
+          parent: "wing_left_inner"
+        },
+        wing_right_inner: {
+          nodes: ["wing_right_inner"],
+          min: [-16.648, -3.604, -12.213],
+          max: [-7.135, 0.662, 1.408],
+          parent: "body"
+        },
+        wing_right_outer: {
+          nodes: ["wing_right_outer"],
+          min: [-32.668, -2.957, -22.187],
+          max: [-16.648, 3.457, -6.071],
+          parent: "wing_right_inner"
+        },
+        stab: {
+          nodes: ["stab"],
+          min: [-11.085, 0.906, -42.194],
+          max: [11.086, 4.2, -31.747],
+          parent: "fuselage_rear"
+        },
+        fin: {
+          nodes: ["fin"],
+          min: [-0.484, 4.302, -42.077],
+          max: [0.434, 14.64, -31.747],
+          parent: "fuselage_rear"
+        },
+        gear_nose: {
+          nodes: ["gear_retract_nose"],
+          min: [-0.88, -5.308, 19.404],
+          max: [0.88, -1.225, 24.357],
+          parent: "body",
+          retractable: true
+        },
+        gear_left: {
+          nodes: ["gear_retract_left"],
+          min: [0.001, -4.865, -8.848],
+          max: [6.327, -1.388, -1.985],
+          parent: "body",
+          retractable: true
+        },
+        gear_right: {
+          nodes: ["gear_retract_right"],
+          min: [-6.327, -4.865, -8.848],
+          max: [-0.0, -1.388, -1.985],
+          parent: "body",
+          retractable: true
+        },
+        aileron_left: {
+          nodes: ["aileron_left"],
+          min: [11.268, -0.637, -20.156],
+          max: [28.381, 1.146, -9.221],
+          parent: "wing_left_outer"
+        },
+        aileron_right: {
+          nodes: ["aileron_right"],
+          min: [-28.381, -0.637, -20.156],
+          max: [-11.268, 1.146, -9.221],
+          parent: "wing_right_outer"
+        },
+        elevator: {
+          nodes: ["elevator"],
+          min: [-9.238, 2.074, -41.712],
+          max: [9.271, 3.965, -36.89],
+          parent: "stab"
+        },
+        flap_left: {
+          nodes: ["flap_left"],
+          min: [3.661, -1.861, -15.858],
+          max: [20.942, 0.538, -6.818],
+          parent: "wing_left_inner"
+        },
+        flap_right: {
+          nodes: ["flap_right"],
+          min: [-20.942, -1.861, -15.858],
+          max: [-3.661, 0.538, -6.818],
+          parent: "wing_right_inner"
+        },
+        rudder: {
+          nodes: ["rudder"],
+          min: [-0.099, 4.463, -42.755],
+          max: [0.102, 13.884, -35.206],
+          parent: "fin"
+        }
+      }
+    }
+  },
+  B17: {
+    url: "models/fg/B17.glb",
+    source: {
+      aircraft: "Boeing B-17G Flying Fortress (FlightGear B-17)",
+      revision: "r21805 (folder last changed in r19636)",
+      licence: "GPL-2.0 (COPYING file in the aircraft folder)",
+      authors: "Emmanuel Baranger (3D, FDM)",
+      page: "https://sourceforge.net/p/flightgear/fgaddon/HEAD/tree/trunk/Aircraft/B-17/"
+    },
+    lengthM: 22.612,
+    spanM: 31.52,
+    heightM: 7.937,
+    bounds: [[-15.76, -2.438, -16.429], [15.76, 5.499, 6.183]],
+    eye: [0.379, 1.605, 2.153],
+    wheels: {
+      mainLeft: [3.148, -2.438, 0.335],
+      mainRight: [-3.148, -2.438, 0.335],
+      tail: [0.0, -0.992, -11.103]
+    },
+    propellers: [
+      {
+        node: "propeller",
+        radiusM: 1.74,
+        position: [6.505, 0.503, 2.757]
+      },
+      {
+        node: "propeller_2",
+        radiusM: 1.74,
+        position: [3.021, 0.102, 3.336]
+      },
+      {
+        node: "propeller_3",
+        radiusM: 1.74,
+        position: [-3.021, 0.102, 3.336]
+      },
+      {
+        node: "propeller_4",
+        radiusM: 1.74,
+        position: [-6.505, 0.503, 2.757]
+      }
+    ],
+    parts: ["body", "fuselage_rear", "wing_left_inner", "wing_left_outer", "wing_right_inner", "wing_right_outer", "stab", "fin", "gear_retract_left", "gear_retract_right", "gear_retract_tail", "gear_retract", "aileron_left", "aileron_right", "elevator", "flap_left", "flap_right", "propeller_blades", "propeller_disc", "propeller", "propeller_blades_2", "propeller_disc_2", "propeller_2", "propeller_blades_3", "propeller_disc_3", "propeller_3", "propeller_blades_4", "propeller_disc_4", "propeller_4", "rudder"],
+    retractableGear: true,
+    triangles: 101871,
+    bytes: 3242076,
+    notes: "Aligned on the JSBSim main-gear contact points; the tail wheel then differs from the JSBSim tail contact by +181 cm fore/aft (+ = model wheel further aft) and +30 cm vertically (+ = model tyre higher). The detailed engine cylinders are left out (FG shows them together with the simpler engines, 650,000 triangles in all). Gun turrets and guns are static. Main-gear track: model 6.30 m, JSBSim 6.10 m.",
+    crash: {
+      fuselageHalfWidth: 1.2,
+      wingBand: [-3.818, -0.118],
+      tailStartZ: -10.361,
+      rearStartZ: -4.068,
+      wingSplitX: 7.802,
+      parts: {
+        body: {
+          nodes: ["body"],
+          min: [-1.346, -0.886, -4.068],
+          max: [1.345, 2.074, 5.895]
+        },
+        fuselage_rear: {
+          nodes: ["fuselage_rear"],
+          min: [-1.212, -1.293, -16.222],
+          max: [1.212, 2.16, -4.068],
+          parent: "body"
+        },
+        wing_left_inner: {
+          nodes: ["wing_left_inner"],
+          min: [1.344, -0.573, -4.068],
+          max: [7.802, 1.18, 3.003],
+          parent: "body"
+        },
+        wing_left_outer: {
+          nodes: ["wing_left_outer"],
+          min: [7.802, 0.197, -3.803],
+          max: [15.538, 1.342, 0.21],
+          parent: "wing_left_inner"
+        },
+        wing_right_inner: {
+          nodes: ["wing_right_inner"],
+          min: [-7.802, -0.573, -4.068],
+          max: [-1.344, 1.18, 3.003],
+          parent: "body"
+        },
+        wing_right_outer: {
+          nodes: ["wing_right_outer"],
+          min: [-15.538, 0.197, -3.812],
+          max: [-7.802, 1.342, 0.21],
+          parent: "wing_right_inner"
+        },
+        stab: {
+          nodes: ["stab"],
+          min: [-6.129, -0.026, -15.989],
+          max: [6.129, 1.29, -10.442],
+          parent: "fuselage_rear"
+        },
+        fin: {
+          nodes: ["fin"],
+          min: [-0.261, 1.563, -15.436],
+          max: [0.261, 5.388, -10.361],
+          parent: "fuselage_rear"
+        },
+        gear_tail: {
+          nodes: ["gear_retract_tail"],
+          min: [-0.157, -0.987, -11.373],
+          max: [0.157, -0.096, -10.799],
+          parent: "body",
+          retractable: true
+        },
+        gear_right: {
+          nodes: ["gear_retract_right"],
+          min: [-3.439, -2.425, -0.481],
+          max: [-2.705, 0.056, 2.17],
+          parent: "body",
+          retractable: true
+        },
+        gear_left: {
+          nodes: ["gear_retract_left"],
+          min: [2.705, -2.425, -0.481],
+          max: [3.439, 0.056, 2.17],
+          parent: "body",
+          retractable: true
+        },
+        aileron_left: {
+          nodes: ["aileron_left"],
+          min: [8.913, 0.612, -3.804],
+          max: [14.608, 1.197, -2.964],
+          parent: "wing_left_outer"
+        },
+        aileron_right: {
+          nodes: ["aileron_right"],
+          min: [-14.607, 0.612, -3.804],
+          max: [-8.913, 1.197, -2.964],
+          parent: "wing_right_outer"
+        },
+        elevator: {
+          nodes: ["elevator"],
+          min: [-5.613, 0.909, -14.297],
+          max: [5.614, 1.251, -13.056],
+          parent: "stab"
+        },
+        flap_left: {
+          nodes: ["flap_left"],
+          min: [1.433, -0.103, -4.43],
+          max: [8.811, 0.685, -2.906],
+          parent: "wing_left_inner"
+        },
+        flap_right: {
+          nodes: ["flap_right"],
+          min: [-8.811, -0.103, -4.43],
+          max: [-1.433, 0.685, -2.906],
+          parent: "wing_right_inner"
+        },
+        propeller: {
+          nodes: ["propeller"],
+          min: [4.752, -1.251, 2.027],
+          max: [8.259, 2.102, 2.989],
+          parent: "wing_left_inner"
+        },
+        propeller_2: {
+          nodes: ["propeller_2"],
+          min: [1.268, -1.652, 2.597],
+          max: [4.775, 1.701, 3.559],
+          parent: "wing_left_inner"
+        },
+        propeller_3: {
+          nodes: ["propeller_3"],
+          min: [-4.774, -1.652, 2.597],
+          max: [-1.267, 1.701, 3.559],
+          parent: "wing_right_inner"
+        },
+        propeller_4: {
+          nodes: ["propeller_4"],
+          min: [-8.258, -1.251, 2.027],
+          max: [-4.751, 2.102, 2.989],
+          parent: "wing_right_inner"
+        },
+        rudder: {
+          nodes: ["rudder"],
+          min: [-0.083, 1.745, -15.427],
+          max: [0.083, 5.129, -13.849],
+          parent: "fin"
+        }
+      }
+    }
+  },
+  f15: {
+    url: "models/fg/f15.glb",
+    source: {
+      aircraft: "McDonnell Douglas F-15C Eagle (FlightGear F-15, livery USAF 80-0007), clean (no stores)",
+      revision: "r21805 (folder last changed in r20756)",
+      licence: "no licence file in the aircraft folder; distributed in FlightGear's FGAddon repository under the GNU GPL",
+      authors: "Richard Harrison, Enrique Laso, Nikolai V. Chr., Joshua Davidson (f15-common.xml); cockpit textures by GeneB (README.txt)",
+      page: "https://sourceforge.net/p/flightgear/fgaddon/HEAD/tree/trunk/Aircraft/F-15/"
+    },
+    lengthM: 19.505,
+    spanM: 12.596,
+    heightM: 5.681,
+    bounds: [[-6.298, -2.283, -8.964], [6.297, 3.398, 10.541]],
+    eye: [-0.0, 1.164, 5.749],
+    wheels: {
+      nose: [0.022, -2.197, 4.028],
+      mainLeft: [1.561, -2.283, -1.255],
+      mainRight: [-1.561, -2.283, -1.255]
+    },
+    propellers: [],
+    parts: ["body", "wing_left_inner", "wing_left_outer", "wing_right_inner", "wing_right_outer", "stab", "fin", "gear_retract_left", "gear_retract_right", "gear_retract_nose", "gear_retract", "aileron_left", "aileron_right", "elevator", "flap_left", "flap_right"],
+    retractableGear: true,
+    triangles: 20502,
+    bytes: 1177500,
+    notes: "Aligned on the JSBSim main-gear contact points; the nose wheel then differs from the JSBSim nose contact by -5 cm fore/aft (+ = model wheel further aft) and +18 cm vertically (+ = model tyre higher). The F-15 flight model has no flaps; the model's flap nodes are exported but stay up. elevator = both all-moving stabilators on one averaged axis. The two rudders (on separate fins) are static, as are the speed brake, intake ramps and engine nozzles. In the crash pieces the twin fins stay with the fuselage. gear_retract also holds the gear doors: hiding it with the gear up leaves the wheel-bay openings visible. Main-gear track: model 3.12 m, JSBSim 2.74 m.",
+    crash: {
+      fuselageHalfWidth: 1.328,
+      wingBand: [-4.897, -1.097],
+      tailStartZ: -5.697,
+      rearStartZ: null,
+      wingSplitX: 3.636,
+      parts: {
+        body: {
+          nodes: ["body"],
+          min: [-1.805, -0.859, -7.563],
+          max: [1.812, 3.263, 9.213]
+        },
+        wing_left_inner: {
+          nodes: ["wing_left_inner"],
+          min: [1.216, -0.778, -5.299],
+          max: [3.636, 0.628, 1.426],
+          parent: "body"
+        },
+        wing_left_outer: {
+          nodes: ["wing_left_outer"],
+          min: [3.636, 0.147, -4.837],
+          max: [6.2, 0.449, -0.62],
+          parent: "wing_left_inner"
+        },
+        wing_right_inner: {
+          nodes: ["wing_right_inner"],
+          min: [-3.636, -0.778, -5.299],
+          max: [-1.216, 0.628, 1.426],
+          parent: "body"
+        },
+        wing_right_outer: {
+          nodes: ["wing_right_outer"],
+          min: [-6.204, 0.148, -4.801],
+          max: [-3.636, 0.449, -0.609],
+          parent: "wing_right_inner"
+        },
+        stab: {
+          nodes: ["stab"],
+          min: [-1.823, -0.785, -8.069],
+          max: [1.823, 0.453, -5.697],
+          parent: "body"
+        },
+        fin: {
+          nodes: ["fin"],
+          min: [-0.31, 0.067, -6.702],
+          max: [0.335, 0.359, -5.697],
+          parent: "body"
+        },
+        gear_right: {
+          nodes: ["gear_retract_right"],
+          min: [-1.723, -2.274, -1.696],
+          max: [-0.504, -0.714, 0.352],
+          parent: "body",
+          retractable: true
+        },
+        gear_nose: {
+          nodes: ["gear_retract_nose"],
+          min: [-0.177, -2.176, 3.781],
+          max: [0.177, -0.481, 6.049],
+          parent: "body",
+          retractable: true
+        },
+        gear_left: {
+          nodes: ["gear_retract_left"],
+          min: [0.504, -2.274, -1.696],
+          max: [1.723, -0.714, 0.352],
+          parent: "body",
+          retractable: true
+        },
+        aileron_left: {
+          nodes: ["aileron_left"],
+          min: [3.791, 0.213, -4.801],
+          max: [5.409, 0.372, -3.651],
+          parent: "wing_left_outer"
+        },
+        aileron_right: {
+          nodes: ["aileron_right"],
+          min: [-5.409, 0.213, -4.801],
+          max: [-3.791, 0.372, -3.651],
+          parent: "wing_right_outer"
+        },
+        elevator: {
+          nodes: ["elevator"],
+          min: [-4.032, -0.242, -8.818],
+          max: [4.036, -0.125, -5.763],
+          parent: "stab"
+        },
+        flap_left: {
+          nodes: ["flap_left"],
+          min: [1.993, 0.258, -4.487],
+          max: [3.806, 0.462, -3.639],
+          parent: "wing_left_inner"
+        },
+        flap_right: {
+          nodes: ["flap_right"],
+          min: [-3.806, 0.258, -4.487],
+          max: [-1.993, 0.462, -3.639],
+          parent: "wing_right_inner"
+        }
+      }
+    }
+  },
+  fokker100: {
+    url: "models/fg/fokker100.glb",
+    source: {
+      aircraft: "Fokker 100 (FlightGear fokker100)",
+      revision: "r21805 (folder last changed in r15347)",
+      licence: "GPL-2.0 (LICENCE.txt and README.txt in the aircraft folder)",
+      authors: "Erik Hofman (original author), Michel Maia, Isaias V. Prestes, Thomas Ito-Haigh; instruments by Gary R. Neely, Emmanuel Baranger, Syd Adams, XSaint, Alexis Bory (README.txt)",
+      page: "https://sourceforge.net/p/flightgear/fgaddon/HEAD/tree/trunk/Aircraft/fokker100/"
+    },
+    lengthM: 35.445,
+    spanM: 28.087,
+    heightM: 8.562,
+    bounds: [[-14.047, -2.589, -18.617], [14.039, 5.973, 16.828]],
+    eye: [0.485, 1.04, 14.144],
+    wheels: {
+      nose: [0.007, -2.371, 13.344],
+      mainLeft: [2.819, -2.589, -0.969],
+      mainRight: [-2.819, -2.575, -0.967]
+    },
+    propellers: [],
+    parts: ["body", "fuselage_rear", "wing_left_inner", "wing_left_outer", "wing_right_inner", "wing_right_outer", "stab", "fin", "gear_retract_left", "gear_retract_right", "gear_retract_nose", "gear_retract", "aileron_left", "aileron_right", "elevator_left", "elevator_right", "elevator", "flap_left", "flap_right", "rudder"],
+    retractableGear: true,
+    triangles: 6530,
+    bytes: 379352,
+    notes: "Aligned on the JSBSim main-gear contact points; the nose wheel then differs from the JSBSim nose contact by -11 cm fore/aft (+ = model wheel further aft) and +1 cm vertically (+ = model tyre higher). Old, simple model (about 6,000 triangles). Spoilers, the tail-cone speed brake, thrust reversers and engine fans are static. Main-gear track: model 5.64 m, JSBSim 5.16 m. elevator: two halves with swept hinges: turning this node moves both about one lateral axis (approximate); elevator_left / elevator_right have the exact hinges. Flaps: FlightGear moves them with a rotation plus a translation (Fowler-type); the flap nodes use the single pivot that gives FG's position at full flap (in between it is approximate).",
+    crash: {
+      fuselageHalfWidth: 1.807,
+      wingBand: [-3.532, -0.632],
+      tailStartZ: -5.609,
+      rearStartZ: -3.782,
+      wingSplitX: 7.408,
+      parts: {
+        body: {
+          nodes: ["body"],
+          min: [-2.055, -1.376, -3.782],
+          max: [2.07, 2.146, 15.96]
+        },
+        fuselage_rear: {
+          nodes: ["fuselage_rear"],
+          min: [-3.355, -1.15, -15.097],
+          max: [3.359, 2.057, -3.782],
+          parent: "body"
+        },
+        wing_left_inner: {
+          nodes: ["wing_left_inner"],
+          min: [2.069, -1.108, -3.264],
+          max: [7.408, -0.386, 2.819],
+          parent: "body"
+        },
+        wing_left_outer: {
+          nodes: ["wing_left_outer"],
+          min: [7.408, -0.865, -3.491],
+          max: [13.998, -0.26, -0.044],
+          parent: "wing_left_inner"
+        },
+        wing_right_inner: {
+          nodes: ["wing_right_inner"],
+          min: [-7.408, -1.107, -3.263],
+          max: [-2.055, -0.386, 2.819],
+          parent: "body"
+        },
+        wing_right_outer: {
+          nodes: ["wing_right_outer"],
+          min: [-14.006, -0.865, -3.49],
+          max: [-7.408, -0.26, -0.041],
+          parent: "wing_right_inner"
+        },
+        stab: {
+          nodes: ["stab"],
+          min: [-4.703, 5.125, -18.614],
+          max: [4.702, 5.486, -14.38],
+          parent: "fuselage_rear"
+        },
+        fin: {
+          nodes: ["fin"],
+          min: [-0.259, 1.813, -18.28],
+          max: [0.296, 5.973, -5.609],
+          parent: "fuselage_rear"
+        },
+        gear_right: {
+          nodes: ["gear_retract_right"],
+          min: [-3.288, -2.575, -1.529],
+          max: [-0.341, -0.649, -0.332],
+          parent: "wing_right_inner",
+          retractable: true
+        },
+        gear_left: {
+          nodes: ["gear_retract_left"],
+          min: [0.343, -2.589, -1.53],
+          max: [3.288, -0.662, -0.333],
+          parent: "wing_left_inner",
+          retractable: true
+        },
+        gear_nose: {
+          nodes: ["gear_retract_nose"],
+          min: [-0.618, -2.371, 13.039],
+          max: [0.632, -1.158, 14.821],
+          parent: "body",
+          retractable: true
+        },
+        aileron_left: {
+          nodes: ["aileron_left"],
+          min: [8.578, -0.688, -3.304],
+          max: [12.833, -0.306, -2.44],
+          parent: "wing_left_outer"
+        },
+        aileron_right: {
+          nodes: ["aileron_right"],
+          min: [-12.841, -0.688, -3.303],
+          max: [-8.586, -0.306, -2.44],
+          parent: "wing_right_outer"
+        },
+        elevator: {
+          nodes: ["elevator"],
+          min: [-4.345, 5.188, -18.563],
+          max: [4.345, 5.491, -16.371],
+          parent: "stab"
+        },
+        flap_left: {
+          nodes: ["flap_left"],
+          min: [2.07, -1.089, -2.863],
+          max: [8.143, -0.424, -1.127],
+          parent: "wing_left_inner"
+        },
+        flap_right: {
+          nodes: ["flap_right"],
+          min: [-8.151, -1.091, -2.865],
+          max: [-2.053, -0.425, -1.125],
+          parent: "wing_right_inner"
+        },
+        rudder: {
+          nodes: ["rudder"],
+          min: [-0.162, 2.057, -17.066],
+          max: [0.154, 4.877, -14.342],
           parent: "fin"
         }
       }

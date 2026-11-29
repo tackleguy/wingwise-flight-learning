@@ -190,9 +190,108 @@ AIRCRAFT = {
             "gear_retract also holds the gear doors: hiding it with the gear up leaves the wheel-bay openings visible.",
         ],
     },
+    "b738": {
+        "fgdir": "737-800", "set": "738-set.xml", "jsbsim": "737", "budget": 10e6, "no_propellers": True,
+        # JSBSim 737 contact names ("Left Main Gear" ...) are not the usual LEFT_MAIN / NOSE
+        "jsb_contacts": {"mainLeft": "Left Main Gear", "mainRight": "Right Main Gear", "nose": "Nose Gear"},
+        "title": "Boeing 737-800 (FlightGear 737-800)",
+        "authors": "David Culp (FDM), Syd Adams (glass instruments), Innis Cunningham (3D and panel), Michael Soitanen (current development)",
+        "licence": "GPL-2.0 (LICENSE file in the aircraft folder)",
+        # slats and Krueger flaps move with the flap property but hinge at the leading edge: static;
+        # ailerons, elevators and the rudder are animated through multiplayer properties (generic float[n])
+        "parts_by_name": {
+            "static": [r"^slat\d", r"^flap[1-4]$"],
+            "aileron": [r"^(lh|rh)aileron$", r"^ailerontab(lh|rh)$"],
+            "elevator": [r"^(lh|rh)elevator$", r"^(lh|rh)elevatortab$"],
+            "rudder": [r"^rudder$"],
+        },
+        "skip": [r"^a-light"],
+        # swept wing: the wing band reaches forward to the wing root (engines go with the wings); the tail
+        # starts at the fin's leading edge, not at the long dorsal fin in front of it
+        "crash_split": {"wingBand": [-5.32, 4.7], "tailStartZ": -12.5, "podMinX": 3.0},
+        "notes": [
+            "FlightGear's default 737-800 paint is plain white (airline liveries are optional); the wings are untextured.",
+            "The flight model (JSBSim 737) is a shorter 737 'Classic' (span 28.9 m, wheelbase 12.4 m): the 737-800 model is "
+            "longer and wider. Slats and engine fans are static.",
+        ],
+    },
+    "B747": {
+        "fgdir": "747-400", "set": "747-400-set.xml", "jsbsim": "B747", "budget": 10e6, "no_propellers": True,
+        "title": "Boeing 747-400 (FlightGear 747-400, Boeing house livery)",
+        "authors": "Gijs de Rooy (main developer), Jonathan Redpath (FDM), Ivan Ngeow (2D panels, electric and hydraulic "
+                   "systems), Markus Bulik (autopilot), Alexander Barrett (sounds), Ron Jensen (body gear steering) (747-400-set.xml)",
+        "licence": "GPL-2.0 (COPYING file in the aircraft folder)",
+        # the pushback tug (its .ac file is outside the aircraft folder anyway)
+        "skip": [r"Goldhofert", r"Pushback"],
+        # 37-degree sweep: the wing band reaches forward to the wing root, so the inner engines go with the wings;
+        # the main deck is 6.5 m wide
+        "crash_split": {"wingBand": [-23.11, 6.4], "fuselageHalfWidth": 3.3},
+        "notes": [
+            "Spoilers, slats, the engine fans and the wing bending are static.",
+            "gear_retract also holds the gear doors: hiding it with the gear up leaves the wheel-bay openings visible.",
+        ],
+    },
+    "B17": {
+        "fgdir": "B-17", "set": "b17-set.xml", "jsbsim": "B17",
+        "title": "Boeing B-17G Flying Fortress (FlightGear B-17)",
+        "authors": "Emmanuel Baranger (3D, FDM)",
+        "licence": "GPL-2.0 (COPYING file in the aircraft folder)",
+        # the detailed cylinder blocks (FG draws them together with the low-detail engines: 650,000 triangles);
+        # the low-detail engines (moteurlow) are kept
+        "skip": [r"blocpiston"],
+        # French object names: roue = wheel (G left, D right, A tail), helice = propeller, bol = spinner,
+        # volet = flap, profondeur = elevator, direction = rudder
+        "wheels": {"mainLeft": "^roueG$", "mainRight": "^roueD$", "tail": "^roueA$"},
+        "hub_re": r"^bol",
+        # the inner engines sit 3 m from the centre line (close to the fuselage): they go with the wings too
+        "crash_split": {"fuselageHalfWidth": 1.2, "podMinX": 2.0},
+        "notes": [
+            "The detailed engine cylinders are left out (FG shows them together with the simpler engines, 650,000 triangles in all).",
+            "Gun turrets and guns are static.",
+        ],
+    },
+    "f15": {
+        "fgdir": "F-15", "set": "f15c-set.xml", "jsbsim": "f15", "no_propellers": True,
+        "jsb_contacts": {"mainLeft": "MLG_LEFT", "mainRight": "MLG_RIGHT", "nose": "NOSE"},
+        "title": "McDonnell Douglas F-15C Eagle (FlightGear F-15, livery USAF 80-0007), clean (no stores)",
+        "authors": "Richard Harrison, Enrique Laso, Nikolai V. Chr., Joshua Davidson (f15-common.xml); cockpit textures "
+                   "by GeneB (README.txt)",
+        "licence": "no licence file in the aircraft folder; distributed in FlightGear's FGAddon repository under the GNU GPL",
+        # default livery: the material animation names livery.AF80-0007.png, the file is Liveries/livery.AF80-0007.jpg
+        # (FG's Nasal sets the variant; the C canopy glass is selected by it)
+        "props": {"sim/model/livery/texture": "Liveries/livery.AF80-0007.jpg", "sim/model/f15/variant": "C"},
+        "skip": [r"^tank-", r"GroundRefuelling", r"bowser", r"radio-call"],
+        # the canopy and windscreen frames carry FG's interior light-map effect but are exterior parts
+        "keep": [r"^Canopy$", r"^WindscreenCanopyFrame$", r"^CanopyBackCover$"],
+        # control surfaces are animated through multiplayer properties (generic float[n]) in this model
+        "parts_by_name": {
+            "aileron": [r"^Aileron(L|R)$"],
+            "elevator": [r"^Stabilator(L|R)$"],
+            # the two rudders sit on separate fins; one node cannot turn both about their own hinges
+            "static": [r"^rudder(\.001)?$"],
+            # (the two-seat F-15D canopy: "keep" above would otherwise bring it back)
+            "skip": [r"^f15d-canopy$"],
+        },
+        "notes": [
+            "The F-15 flight model has no flaps; the model's flap nodes are exported but stay up.",
+            "elevator = both all-moving stabilators on one averaged axis. The two rudders (on separate fins) are static, as are "
+            "the speed brake, intake ramps and engine nozzles. In the crash pieces the twin fins stay with the fuselage.",
+            "gear_retract also holds the gear doors: hiding it with the gear up leaves the wheel-bay openings visible.",
+        ],
+    },
+    "fokker100": {
+        "fgdir": "fokker100", "set": "fokker100-set.xml", "jsbsim": "fokker100", "no_propellers": True,
+        "title": "Fokker 100 (FlightGear fokker100)",
+        "authors": "Erik Hofman (original author), Michel Maia, Isaias V. Prestes, Thomas Ito-Haigh; instruments by Gary R. Neely, "
+                   "Emmanuel Baranger, Syd Adams, XSaint, Alexis Bory (README.txt)",
+        "licence": "GPL-2.0 (LICENCE.txt and README.txt in the aircraft folder)",
+        "notes": [
+            "Old, simple model (about 6,000 triangles). Spoilers, the tail-cone speed brake, thrust reversers and engine fans are static.",
+        ],
+    },
 }
 
-ORDER = ["c172p", "c182", "pa28", "J3Cub", "c310", "DHC6", "p51d", "A320", "f16", "t6texan2"]
+ORDER = ["c172p", "c182", "pa28", "J3Cub", "c310", "DHC6", "p51d", "A320", "f16", "t6texan2", "b738", "B747", "B17", "f15", "fokker100"]
 
 # Extra models for the Scenario Simulator (no JSBSim flight model): origin at the centre of the bounding
 # box in x/z, y = 0 at the bottom of the main tyres (gear down). Listed in public/models/fg/extra.json.
@@ -234,19 +333,6 @@ AIRCRAFT.update({
         "licence": "GPL-2.0 (COPYING file in the aircraft folder)",
         "notes": ["propeller = left engine (engine 0), propeller_2 = right engine."],
     },
-    "b738": {
-        "fgdir": "737-800", "set": "738-set.xml", "budget": 10e6, "no_propellers": True,
-        "title": "Boeing 737-800 (FlightGear 737-800)",
-        "authors": "David Culp (FDM), Syd Adams (glass instruments), Innis Cunningham (3D and panel), Michael Soitanen (current development)",
-        "licence": "GPL-2.0 (LICENSE file in the aircraft folder)",
-        # slats and Krueger flaps move with the flap property but hinge at the leading edge: static
-        "parts_by_name": {"static": [r"^slat\d", r"^flap[1-4]$"]},
-        "skip": [r"^a-light"],
-        "notes": [
-            "FlightGear's default 737-800 paint is plain white (airline liveries are optional); the wings are untextured.",
-            "This FG model does not animate elevator, rudder or ailerons, so those nodes are absent; slats and engine fans are static.",
-        ],
-    },
     # be36: FGAddon has no Beechcraft Bonanza; the Mooney M20 is the closest low-wing, retractable, four-seat
     # single with a conventional tail (the Beechcraft T-34 Mentor is a tandem-seat trainer)
     "be36": {
@@ -257,4 +343,4 @@ AIRCRAFT.update({
         "notes": ["Stand-in: FlightGear has no Bonanza; this is a Mooney M20M (also low-wing, retractable gear, four seats)."],
     },
 })
-EXTRA = ["da40", "sr22", "pa34", "be350", "b738", "be36"]
+EXTRA = ["da40", "sr22", "pa34", "be350", "be36"]

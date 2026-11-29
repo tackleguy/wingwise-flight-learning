@@ -680,7 +680,8 @@ def split_airframe(static, node_defs, wheel_meshes, to_gltf, cfg, retract, gear_
       - wings are everything outboard of the fuselage in the wing band (and engines/nacelles far out),
       - landing gear = wheels and gear-named objects low down (fixed gear only).
     Moving nodes (ailerons, flaps, elevator, rudder, propellers) belong to the part they sit on.
-    `cfg["crash_split"]` can override the measured numbers (fuselageHalfWidth, tailStartZ).
+    `cfg["crash_split"]` can override the measured numbers (fuselageHalfWidth, tailStartZ, wingBand [aft, front]
+    glTF z, podMinX = the |x| beyond which engine nacelles go with the wing, default 0.3 x half span).
     """
     ov = cfg.get("crash_split", {})
     tris = []  # (piece, tri_idx, centroids, areas, gearish)
@@ -731,6 +732,9 @@ def split_airframe(static, node_defs, wheel_meshes, to_gltf, cfg, retract, gear_
         if wide[i]:
             hi_i = i
     zw_lo, zw_hi = float(zc[lo_i] - 0.05), float(zc[hi_i] + 0.05)
+    if ov.get("wingBand"):
+        # strongly swept wings: the widest slices are only the outer wing, far behind the wing root
+        zw_lo, zw_hi = (float(v) for v in ov["wingBand"])
     outer = ax > 0.7 * s
     yw = float(np.median(C_all[outer, 1])) if outer.any() else 0.0
     # fuselage half width: the cabin just in front of and just behind the wing (1.5 m each way), close to
@@ -824,12 +828,14 @@ def split_airframe(static, node_defs, wheel_meshes, to_gltf, cfg, retract, gear_
     roof = float(np.percentile(cabin_c[:, 1], 95)) if len(cabin_c) > 20 else y_stab
     if y_stab < roof + 0.8:
         y_fin = max(y_fin, y_stab - 0.2)
+    # engine nacelles further out than this go with the wing (inner engines of four-engine aircraft sit closer in)
+    pod_x = float(ov.get("podMinX", 0.3 * s))
 
     def region(C):
         x, y, z = C[:, 0], C[:, 1], C[:, 2]
         axx = np.abs(x)
         tail = (z < zt) if zt is not None else np.zeros(len(C), bool)
-        far = (axx > 0.3 * s) & (z > zw_lo - 1.0) & (z < zw_hi + 4.5)  # engine pods reach well ahead of the wing
+        far = (axx > pod_x) & (z > zw_lo - 1.0) & (z < zw_hi + 4.5)  # engine pods reach well ahead of the wing
         near = (axx > fw * 1.1) & (z > zw_lo - 0.25) & (z < zw_hi + 0.25) & (y > yw - 0.7)
         wing = ~tail & (axx > fw * 1.1) & (far | near)
         out = np.full(len(C), "body", dtype=object)
