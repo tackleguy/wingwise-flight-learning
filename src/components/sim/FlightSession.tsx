@@ -12,6 +12,7 @@ import {
   Video,
   PanelBottomClose,
   PanelBottomOpen,
+  Map as MapIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { SimProvider, useCreateSim, useSimSnapshot } from "@/sim/react";
@@ -38,6 +39,7 @@ import { FlightDataStrip } from "./FlightDataStrip";
 import { Debrief, type DebriefData } from "./Debrief";
 import { SimAtcPanel, type SimAtcSummary } from "./SimAtcPanel";
 import { LandingBanner } from "./LandingBanner";
+import { AirportDiagram } from "./AirportDiagram";
 import { gradeLanding, type LandingRating } from "@/sim/landing";
 
 const CAMERA_LABEL: Record<CameraMode, string> = {
@@ -108,6 +110,7 @@ function ActiveFlight({
   const [camera, setCamera] = useState<CameraMode>("cockpit");
   const [panelOpen, setPanelOpen] = useState(true);
   const [atcOpen, setAtcOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
   const [atcHud, setAtcHud] = useState<{
     activeFreq: number;
     stationName: string;
@@ -408,9 +411,13 @@ function ActiveFlight({
           atcOpen={atcOpen}
           atcHud={atcHud}
           onToggleAtc={() => setAtcOpen((v) => !v)}
+          mapOpen={mapOpen}
+          onToggleMap={() => setMapOpen((v) => !v)}
           onEnd={() => finish("manual")}
           onRestart={onRestart}
         />
+
+        {mapOpen ? <LiveAirportMap engine={engine} airport={built.departure} onClose={() => setMapOpen(false)} /> : null}
 
         <SimAtcPanel
           engine={engine}
@@ -517,6 +524,8 @@ function TopRight({
   atcOpen,
   atcHud,
   onToggleAtc,
+  mapOpen,
+  onToggleMap,
   onEnd,
   onRestart,
 }: {
@@ -526,6 +535,8 @@ function TopRight({
   atcOpen: boolean;
   atcHud: { activeFreq: number; stationName: string; unread: number };
   onToggleAtc: () => void;
+  mapOpen: boolean;
+  onToggleMap: () => void;
   onEnd: () => void;
   onRestart: () => void;
 }) {
@@ -568,6 +579,18 @@ function TopRight({
         ))}
       </div>
       <div className="flex flex-wrap justify-end gap-1">
+        <Button
+          size="sm"
+          variant={mapOpen ? "default" : "secondary"}
+          className={cn(
+            "h-7 gap-1",
+            !mapOpen && "bg-black/60 text-white hover:bg-black/80",
+          )}
+          onClick={onToggleMap}
+          title="Toggle live Airport Map"
+        >
+          <MapIcon className="size-3.5 text-sky-400" /> Map
+        </Button>
         <Button
           size="sm"
           variant={atcOpen ? "default" : "secondary"}
@@ -632,6 +655,49 @@ function PausedOverlay({ engine }: { engine: SimEngine }) {
             Control settings
           </Link>
         </p>
+      </div>
+    </div>
+  );
+}
+
+function LiveAirportMap({
+  engine,
+  airport,
+  onClose,
+}: {
+  engine: SimEngine;
+  airport: BuiltScenario["departure"];
+  onClose: () => void;
+}) {
+  const snap = useSimSnapshot(engine);
+  return (
+    <div className="absolute right-3 bottom-14 z-20 w-72 rounded-lg border border-white/15 bg-black/85 p-2.5 text-white shadow-xl backdrop-blur">
+      <div className="mb-1.5 flex items-center justify-between text-xs">
+        <span className="font-mono font-bold text-sky-300">
+          {airport.icao} AIRPORT MAP
+        </span>
+        <button
+          onClick={onClose}
+          className="rounded px-1.5 py-0.5 text-[11px] text-white/70 hover:bg-white/10 hover:text-white"
+        >
+          Close
+        </button>
+      </div>
+      <AirportDiagram
+        airport={airport}
+        windDir={snap.weather.windDir}
+        windKt={snap.weather.windKt}
+        aircraft={{
+          lat: snap.aircraft.lat,
+          lon: snap.aircraft.lon,
+          heading: snap.aircraft.heading,
+        }}
+        className="h-52 w-full"
+      />
+      <div className="mt-1.5 flex justify-between font-mono text-[10px] text-white/65">
+        <span>HDG {String(Math.round(snap.aircraft.heading)).padStart(3, "0")}°</span>
+        <span>GS {Math.round(snap.aircraft.gsKt)} kt</span>
+        <span>AGL {Math.round(snap.aircraft.aglFt)} ft</span>
       </div>
     </div>
   );

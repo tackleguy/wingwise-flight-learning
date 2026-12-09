@@ -3,7 +3,7 @@ import type { Sim } from "@/core/sim";
 import type { ViewsModule } from "@/views";
 
 function styleFor(id: string): "fighter" | "airliner" | "ga" {
-  if (id === "f16" || id === "f15" || id === "t6texan2" || id === "p51d") return "fighter";
+  if (id === "f16" || id === "f15" || id === "fa18" || id === "t6texan2" || id === "p51d") return "fighter";
   if (id === "A320" || id === "b738" || id === "B747" || id === "fokker100" || id === "B17") return "airliner";
   return "ga";
 }
@@ -15,6 +15,8 @@ function styleFor(id: string): "fighter" | "airliner" | "ga" {
 export function CockpitFrame({ sim, views }: { sim: Sim; views: ViewsModule }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const yokeRef = useRef<SVGGElement>(null);
+  const warnRef = useRef<SVGRectElement>(null);
+  const hudTextRef = useRef<SVGTextElement>(null);
   const style = styleFor(sim.aircraft.id);
 
   useEffect(() => {
@@ -35,6 +37,13 @@ export function CockpitFrame({ sim, views }: { sim: Sim; views: ViewsModule }) {
         "transform",
         `translate(160 ${110 + ty}) rotate(${deg.toFixed(1)}) scale(${sc.toFixed(3)}) translate(-160 -110)`,
       );
+      if (warnRef.current) {
+        const alert = sim.state.stalled || sim.state.sys.stallHorn;
+        warnRef.current.setAttribute("fill", alert ? "#ef4444" : "#3a1616");
+      }
+      if (hudTextRef.current) {
+        hudTextRef.current.textContent = `IAS ${Math.round(sim.state.ind.ias)}  ALT ${Math.round(sim.state.ind.alt)}  HDG ${String(Math.round(sim.state.ind.dgMag)).padStart(3, "0")}`;
+      }
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
@@ -65,22 +74,43 @@ export function CockpitFrame({ sim, views }: { sim: Sim; views: ViewsModule }) {
           <>
             <path d="M 40 600 Q 120 40 500 32 Q 880 40 960 600" fill="none" stroke="url(#cockpit-metal)" strokeWidth="18" opacity="0.88" />
             <rect x="425" y="130" width="150" height="125" rx="6" fill="rgba(56,242,138,0.05)" stroke="rgba(110,231,183,0.35)" strokeWidth="2" />
-            <line x1="485" y1="192" x2="515" y2="192" stroke="rgba(110,231,183,0.6)" strokeWidth="1.5" />
-            <line x1="500" y1="184" x2="500" y2="200" stroke="rgba(110,231,183,0.6)" strokeWidth="1.5" />
+            <circle cx="500" cy="192" r="8" fill="none" stroke="rgba(110,231,183,0.75)" strokeWidth="1.8" />
+            <line x1="476" y1="192" x2="492" y2="192" stroke="rgba(110,231,183,0.75)" strokeWidth="1.8" />
+            <line x1="508" y1="192" x2="524" y2="192" stroke="rgba(110,231,183,0.75)" strokeWidth="1.8" />
+            <line x1="500" y1="184" x2="500" y2="174" stroke="rgba(110,231,183,0.75)" strokeWidth="1.8" />
+            <line x1="452" y1="168" x2="478" y2="168" stroke="rgba(110,231,183,0.5)" strokeWidth="1.4" />
+            <line x1="522" y1="168" x2="548" y2="168" stroke="rgba(110,231,183,0.5)" strokeWidth="1.4" />
+            <line x1="452" y1="216" x2="478" y2="216" stroke="rgba(110,231,183,0.5)" strokeWidth="1.4" />
+            <line x1="522" y1="216" x2="548" y2="216" stroke="rgba(110,231,183,0.5)" strokeWidth="1.4" />
+            <text ref={hudTextRef} x="500" y="150" textAnchor="middle" fill="rgba(110,231,183,0.85)" fontSize="11" fontFamily="monospace">
+              IAS 0  ALT 0  HDG 000
+            </text>
           </>
         ) : style === "airliner" ? (
           <>
             <path d="M 0 0 L 1000 0 L 1000 32 L 0 32 Z" fill="url(#cockpit-metal)" opacity="0.92" />
+            {/* Overhead panel switches & translucent sun visors */}
+            <rect x="110" y="28" width="230" height="22" rx="3" fill="rgba(15,23,42,0.42)" stroke="rgba(148,163,184,0.2)" />
+            <rect x="665" y="28" width="230" height="22" rx="3" fill="rgba(15,23,42,0.42)" stroke="rgba(148,163,184,0.2)" />
+            <rect x="435" y="8" width="130" height="16" rx="2" fill="#181e28" stroke="#334155" />
+            <circle cx="455" cy="16" r="2.5" fill="#38bdf8" />
+            <circle cx="480" cy="16" r="2.5" fill="#38bdf8" />
+            <circle cx="505" cy="16" r="2.5" fill="#fbbf24" />
+            <circle cx="530" cy="16" r="2.5" fill="#38bdf8" />
             <polygon points="0,0 78,0 18,600 0,600" fill="url(#cockpit-metal)" opacity="0.92" />
             <polygon points="922,0 1000,0 1000,600 982,600" fill="url(#cockpit-metal)" opacity="0.92" />
             <polygon points="618,22 642,22 652,600 626,600" fill="url(#cockpit-metal)" opacity="0.82" />
+            <rect ref={warnRef} x="278" y="544" width="26" height="14" rx="2" fill="#3a1616" stroke="#64748b" strokeWidth="1" />
           </>
         ) : (
           <>
             <path d="M 0 0 L 1000 0 L 1000 22 L 0 22 Z" fill="url(#cockpit-metal)" opacity="0.9" />
+            <rect x="95" y="20" width="220" height="18" rx="3" fill="rgba(15,23,42,0.38)" />
+            <rect x="680" y="20" width="220" height="18" rx="3" fill="rgba(15,23,42,0.38)" />
             <polygon points="0,0 56,0 14,600 0,600" fill="url(#cockpit-metal)" opacity="0.9" />
             <polygon points="944,0 1000,0 1000,600 986,600" fill="url(#cockpit-metal)" opacity="0.9" />
             <polygon points="565,18 575,18 579,600 569,600" fill="url(#cockpit-metal)" opacity="0.65" />
+            <rect ref={warnRef} x="260" y="546" width="24" height="13" rx="2" fill="#3a1616" stroke="#64748b" strokeWidth="1" />
           </>
         )}
       </svg>

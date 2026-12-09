@@ -11,8 +11,9 @@ import {
   ShieldCheck,
   Target,
   Wind,
+  Map as MapIcon,
 } from "lucide-react";
-import { AIRPORTS } from "@/lib/data/airports";
+import { AIRPORTS, allRunwayEnds, getAirport } from "@/lib/data/airports";
 import { AIRCRAFT_PERF, getPerf } from "@/lib/data/aircraft-perf";
 import { WEATHER_PRESETS } from "@/sim/environment";
 import {
@@ -28,6 +29,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
+import { AirportDiagram, windComponents, type StartPositionMode } from "./AirportDiagram";
 
 const CATS: ScenarioCategory[] = ["free", "vfr", "ifr", "emergency", "checkride"];
 
@@ -53,6 +55,8 @@ export function SimSetup({
     initial.config.aircraftId || preferred || initialScenario.defaultAircraft,
   );
   const [airport, setAirport] = useState(initial.config.airport ?? "KPAO");
+  const [runwayId, setRunwayId] = useState(initial.config.runwayId ?? "");
+  const [startMode, setStartMode] = useState<StartPositionMode>(initial.config.startMode ?? "runway");
   const [destination, setDestination] = useState(initial.config.destination ?? "");
   const [weatherKey, setWeatherKey] = useState(initial.config.weatherKey ?? "scattered");
   const [timeOfDay, setTimeOfDay] = useState(initial.config.timeOfDay ?? 13);
@@ -74,6 +78,8 @@ export function SimSetup({
     const c: ScenarioConfig = { aircraftId: effectiveAircraft };
     if (isFree) {
       c.airport = airport;
+      if (runwayId) c.runwayId = runwayId;
+      c.startMode = startMode;
       if (destination) c.destination = destination;
       c.weatherKey = weatherKey;
       c.timeOfDay = timeOfDay;
@@ -90,6 +96,8 @@ export function SimSetup({
     effectiveAircraft,
     isFree,
     airport,
+    runwayId,
+    startMode,
     destination,
     weatherKey,
     timeOfDay,
@@ -110,6 +118,12 @@ export function SimSetup({
 
   const perf = getPerf(effectiveAircraft);
   const w = preview?.options.weather;
+  const depAirport = useMemo(() => getAirport(airport) ?? AIRPORTS[0]!, [airport]);
+  const depEnds = useMemo(() => allRunwayEnds(depAirport), [depAirport]);
+  const activeRunwayId = useMemo(() => {
+    if (runwayId && depEnds.some((r) => r.end.id === runwayId)) return runwayId;
+    return depEnds[0]?.end.id ?? "";
+  }, [depEnds, runwayId]);
 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_420px]">
@@ -212,7 +226,10 @@ export function SimSetup({
                   <Label className="label-caps">Departure</Label>
                   <select
                     value={airport}
-                    onChange={(e) => setAirport(e.target.value)}
+                    onChange={(e) => {
+                      setAirport(e.target.value);
+                      setRunwayId("");
+                    }}
                     className="mt-1.5 w-full rounded-md border bg-background px-2 py-2 text-sm"
                   >
                     {AIRPORTS.map((a) => (
@@ -236,6 +253,89 @@ export function SimSetup({
                       </option>
                     ))}
                   </select>
+                </div>
+              </div>
+
+              {/* Interactive Airport Diagram, Runway Selector & Start Position */}
+              <div className="space-y-2.5 rounded-md border bg-muted/25 p-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="label-caps inline-flex items-center gap-1.5 text-primary">
+                    <MapIcon className="size-3.5" /> {depAirport.icao} Airport Map
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">
+                    Elev {depAirport.elevationFt} ft · Click runway or Gate G1
+                  </span>
+                </div>
+                <AirportDiagram
+                  airport={depAirport}
+                  selectedRunwayId={activeRunwayId}
+                  startMode={startMode}
+                  windDir={w?.windDir ?? 0}
+                  windKt={w?.windKt ?? 0}
+                  onSelectRunway={(id) => {
+                    setRunwayId(id);
+                    if (startMode === "gate") setStartMode("runway");
+                  }}
+                  onSelectGate={() => setStartMode("gate")}
+                  className="h-44 w-full"
+                />
+                <div>
+                  <Label className="label-caps">Runway choice</Label>
+                  <div className="mt-1 flex flex-wrap gap-1.5">
+                    {depEnds.map(({ runway, end }) => {
+                      const wc = windComponents(end.trueHeading, w?.windDir ?? 0, w?.windKt ?? 0);
+                      const selected = activeRunwayId === end.id && startMode !== "gate";
+                      return (
+                        <button
+                          key={end.id}
+                          type="button"
+                          onClick={() => {
+                            setRunwayId(end.id);
+                            if (startMode === "gate") setStartMode("runway");
+                          }}
+                          className={cn(
+                            "rounded border px-2 py-1 text-left text-[11px] transition",
+                            selected
+                              ? "border-primary bg-primary/15 text-foreground"
+                              : "bg-background/60 text-muted-foreground hover:bg-accent",
+                          )}
+                        >
+                          <span className="font-mono font-bold text-foreground">RWY {end.id}</span>
+                          <span className="ml-1.5 opacity-80">
+                            {runway.lengthFt.toLocaleString()} ft
+                            {(w?.windKt ?? 0) > 0 ? ` · ${wc.head >= 0 ? `${wc.head}HW` : `${Math.abs(wc.head)}TW`} ${Math.abs(wc.cross)}XW` : ""}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div>
+                  <Label className="label-caps">Start position</Label>
+                  <div className="mt-1 grid grid-cols-4 gap-1">
+                    {(
+                      [
+                        { id: "runway", label: "Runway" },
+                        { id: "gate", label: "Gate G1" },
+                        { id: "final", label: "3 nm Final" },
+                        { id: "downwind", label: "Downwind" },
+                      ] as const
+                    ).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setStartMode(m.id)}
+                        className={cn(
+                          "rounded border px-1.5 py-1 text-center text-[11px] font-medium transition",
+                          startMode === m.id
+                            ? "border-primary bg-primary/15 text-primary"
+                            : "bg-background/60 text-muted-foreground hover:bg-accent",
+                        )}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
               <div>

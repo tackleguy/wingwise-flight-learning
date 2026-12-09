@@ -259,7 +259,7 @@ export function buildAirportStructures(
 
   // Main airport terminal / FBO building with glass concourse & cantilevered roof
   const term = new THREE.Group();
-  const tLen = ap.towered ? 96 : 44;
+  const tLen = ap.towered ? 128 : 48;
   const tH = ap.towered ? 14 : 9;
   const tBody = new THREE.Mesh(
     new THREE.BoxGeometry(26, tH, tLen),
@@ -271,12 +271,47 @@ export function buildAirportStructures(
   const hvac = new THREE.Mesh(new THREE.BoxGeometry(10, 2.5, tLen * 0.45), assets.roofMat);
   hvac.position.y = tH + 2.4;
   term.add(tBody, tCanopy, hvac);
-  // Jetways on towered terminals
+  // Articulated glass-sided passenger jetways + numbered gate markings + apron light masts
   if (ap.towered) {
-    for (const zOff of [-28, 0, 28]) {
-      const bridge = new THREE.Mesh(new THREE.BoxGeometry(18, 3.2, 3.4), assets.trimMat);
-      bridge.position.set(-20, 6.2, zOff);
-      term.add(bridge);
+    const gateOffsets = [-42, -14, 14, 42];
+    const standTex = makeGateApronTexture();
+    const standMat = new THREE.MeshStandardMaterial({ map: standTex, roughness: 0.88 });
+    const tugMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.55 });
+    const floodMat = new THREE.MeshBasicMaterial({ color: 0xfff5d6 });
+    for (let gi = 0; gi < gateOffsets.length; gi++) {
+      const zOff = gateOffsets[gi]!;
+      // Rotunda pillar at terminal wall
+      const rotunda = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 8.2, 10), assets.trimMat);
+      rotunda.position.set(-14.5, 4.1, zOff);
+      // Telescoping jetway bridge with glass side windows
+      const bridge = new THREE.Mesh(
+        new THREE.BoxGeometry(20, 3.2, 3.4),
+        [assets.trimMat, assets.trimMat, assets.roofMat, assets.roofMat, assets.glassMat, assets.glassMat],
+      );
+      bridge.position.set(-24, 5.8, zOff - 2);
+      bridge.rotation.y = 0.16;
+      // Wheel bogie column under jetway cab
+      const bogie = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 4.4, 8), assets.roofMat);
+      bogie.position.set(-32.5, 2.2, zOff - 3.4);
+      // Aircraft docking accordion cab
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.4, 3.8), assets.roofMat);
+      cab.position.set(-34.2, 5.8, zOff - 3.6);
+      // Painted gate stand (yellow lead-in line, T-stop bar, red safety box)
+      const stand = new THREE.Mesh(new THREE.PlaneGeometry(32, 24).rotateX(-Math.PI / 2), standMat);
+      stand.position.set(-46, 0.14, zOff);
+      // Ground support baggage tug parked beside the gate
+      const tug = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.8, 2.1), tugMat);
+      tug.position.set(-38, 0.9, zOff + 7.5);
+      term.add(rotunda, bridge, bogie, cab, stand, tug);
+
+      // Apron floodlight mast every 2 gates
+      if (gi % 2 === 0) {
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.35, 18, 6), assets.trimMat);
+        mast.position.set(-16, 9, zOff + 14);
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 1.2), floodMat);
+        lamp.position.set(-16.5, 18.2, zOff + 14);
+        term.add(mast, lamp);
+      }
     }
   }
   term.position.copy(apronCenter).addScaledVector(right, 125).addScaledVector(fwd, 175);
@@ -344,6 +379,64 @@ export function buildAirportStructures(
   }
 
   return g;
+}
+
+function makeGateApronTexture(): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 192;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#52555c";
+  g.fillRect(0, 0, 256, 192);
+  // Concrete slab expansion joints
+  g.strokeStyle = "rgba(25,27,30,0.35)";
+  g.lineWidth = 2;
+  for (let x = 0; x < 256; x += 64) {
+    g.beginPath();
+    g.moveTo(x, 0);
+    g.lineTo(x, 192);
+    g.stroke();
+  }
+  for (let y = 0; y < 192; y += 64) {
+    g.beginPath();
+    g.moveTo(0, y);
+    g.lineTo(256, y);
+    g.stroke();
+  }
+  // Red safety envelope around stand
+  g.strokeStyle = "#dc2626";
+  g.lineWidth = 4;
+  g.strokeRect(18, 18, 220, 156);
+  // Yellow lead-in centerline + T-stop bar
+  g.fillStyle = "#facc15";
+  g.fillRect(10, 93, 195, 6);
+  g.fillRect(200, 64, 7, 64);
+  g.fillRect(160, 74, 5, 44);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+function makeRoadTexture(): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 64;
+  c.height = 256;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#34373d";
+  g.fillRect(0, 0, 64, 256);
+  // White shoulders
+  g.fillStyle = "#e2e8f0";
+  g.fillRect(4, 0, 2, 256);
+  g.fillRect(58, 0, 2, 256);
+  // Dashed yellow centerline
+  g.fillStyle = "#facc15";
+  for (let y = 12; y < 256; y += 48) g.fillRect(30.5, y, 3, 24);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
 }
 
 /**
@@ -426,6 +519,24 @@ export function buildSurroundingScenery(
     const townDist = 1700 + rnd() * 1400;
     const townX = c.x + Math.cos(townAng) * townDist;
     const townZ = c.z + Math.sin(townAng) * townDist;
+
+    // Paved 2-lane access highway connecting the airport perimeter to the town center
+    const roadLen = Math.max(400, townDist - 420);
+    const rMidX = c.x + Math.cos(townAng) * (360 + roadLen * 0.5);
+    const rMidZ = c.z + Math.sin(townAng) * (360 + roadLen * 0.5);
+    if (isClear(rMidX, rMidZ)) {
+      const rll = latLonFromXZ(rMidX, rMidZ);
+      const rElevM = terrainElevFt(rll.lat, rll.lon) * M - 0.85;
+      const roadTex = makeRoadTexture();
+      roadTex.repeat.set(1, roadLen / 40);
+      const road = new THREE.Mesh(
+        new THREE.PlaneGeometry(14, roadLen).rotateX(-Math.PI / 2),
+        new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.9 }),
+      );
+      road.position.set(rMidX, rElevM, rMidZ);
+      road.rotation.y = Math.atan2(townX - c.x, townZ - c.z);
+      group.add(road);
+    }
 
     for (let i = 0; i < bCountPerAp && glassMatrices.length + concreteMatrices.length + brickMatrices.length < maxB; i++) {
       const inDowntown = i < bCountPerAp * 0.45;

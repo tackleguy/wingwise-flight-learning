@@ -804,10 +804,14 @@ export class SimEngine {
     // Ground effect: within one wingspan of the surface, induced drag drops and lift rises (realistic flare float).
     const geRatio = clamp(1 - a.aglFt / p.wingSpanFt, 0, 1);
     const inducedDragFactor = 1 - 0.42 * geRatio * geRatio;
+    // Compressibility / transonic wave drag rise for fast jets
+    const machNow = a.tasKt / Math.max(450, speedOfSoundKt(a.oatC));
+    const waveDrag = machNow > 0.74 ? Math.pow((machNow - 0.74) * 3.2, 2) * 0.045 : 0;
     const cd =
       p.cd0 +
       this.flapFraction() * 0.045 +
       gearDrag +
+      waveDrag +
       ((cl * cl) / (Math.PI * ar * p.oswald)) * inducedDragFactor +
       (alpha > alphaStall ? 0.12 : 0);
     // Turbulence perturbs lift a little.
@@ -836,7 +840,7 @@ export class SimEngine {
       const elevDeg = elevIn >= 0 ? elevIn * (toDeg(alphaStall) - aT0 + 8) : elevIn * 12;
       let alphaCmd = aT0 + trimDeg + elevDeg;
       // Power-on pitch-up tendency (propwash over tail), flaps pitch-down/balloon simplification.
-      alphaCmd += (a.powerFraction - 0.55) * 1.2;
+      alphaCmd += (a.powerFraction - 0.55) * 1.35 + this.flapFraction() * 1.1;
       if (a.stalled) alphaCmd -= 3; // nose drops in the stall
       const pitchRateCmd = clamp(
         (alphaCmd - a.aoaDeg) * 1.6 * Math.min(1, authority),
@@ -849,6 +853,8 @@ export class SimEngine {
       let rollCmd = ailIn * p.rollRateDps * clamp(authority, 0.15, 1);
       if (a.stalled && Math.abs(c.rudder) > 0.3) rollCmd += Math.sign(c.rudder) * 25; // uncoordinated stall → wing drop
       rollCmd += c.rudder * 6 * clamp(authority, 0, 1); // secondary effect of rudder
+      // Dihedral stability: gentle roll restoring effect proportional to sideslip
+      rollCmd -= a.slip * 4.5 * clamp(authority, 0.1, 1);
       a.rollRate += (rollCmd - a.rollRate) * clamp(dt * 5, 0, 1);
       a.bank = norm180(a.bank + a.rollRate * dt);
 
@@ -862,10 +868,15 @@ export class SimEngine {
       const dPsi = (L * Math.sin(phi)) / (m * V * Math.max(0.2, Math.cos(gamma)));
       const newV = Math.max(5, V + dV * dt);
       const newGamma = clamp(gamma + dGamma * dt, toRad(-80), toRad(80));
-      // Rudder yaw (sideslip) adds a small heading rate.
-      const yawRudder = (this.ap.yd ? 0 : c.rudder) * 3 * clamp(authority, 0, 1);
+      // Rudder yaw + adverse yaw from aileron + P-factor left-turning tendency on single-engine pistons
+      const yawRudder = (this.ap.yd ? 0 : c.rudder) * 3.4 * clamp(authority, 0, 1);
+      const adverseYaw = (this.ap.yd ? 0 : -ailIn * 1.4) * clamp(authority, 0.1, 1);
+      const airPfactor =
+        p.powerType === "piston" && p.engines === 1
+          ? -a.powerFraction * clamp(1.1 - a.iasKt / (p.v.y * 1.5), 0, 1) * 1.15
+          : 0;
       const asym = this.asymmetricYaw();
-      a.turnRate = toDeg(dPsi) + yawRudder + asym;
+      a.turnRate = toDeg(dPsi) + yawRudder + adverseYaw + airPfactor + asym;
       a.heading = norm360(a.heading + a.turnRate * dt);
       // Pitch = γ + α ; integrate pitch from commanded rate plus flight-path rotation in the turn
       a.pitch = clamp(a.pitch + a.pitchRate * dt + toDeg(newGamma - gamma), -85, 85);
@@ -986,10 +997,14 @@ export class SimEngine {
     // Ground speed along heading (we integrate ground speed, then derive airspeed).
     const hdgRad = toRad(a.heading);
     const headwind = wN * -Math.cos(hdgRad) + wE * -Math.sin(hdgRad); // wind component opposing motion
+    // Crosswind component from the right (+ = wind blowing from right to left across the nose)
+    const crosswindRight = wN * Math.sin(hdgRad) - wE * Math.cos(hdgRad);
     let gs = a.gsKt;
     const brakes = c.parkingBrake ? 1 : c.brakes;
     const normal = Math.max(0, W - L);
-    const mu = 0.03 + brakes * 0.45;
+    const wet = this.weather.precipitation !== "none";
+    const brakeMu = wet ? 0.30 : 0.46;
+    const mu = (wet ? 0.038 : 0.028) + brakes * brakeMu;
     const friction = gs > 0.3 ? mu * normal : 0;
     let accel = (T - D - friction) / m; // ft/s²
     // Static friction: the aircraft stays put until thrust overcomes breakout friction.
@@ -997,10 +1012,15 @@ export class SimEngine {
     gs = Math.max(0, gs + (accel / KT_TO_FPS) * dt);
     if (c.parkingBrake && T < normal * 0.5) gs = Math.max(0, gs - 20 * dt);
 
-    // Steering: nosewheel + differential braking effect, reduced at speed by rudder authority.
+    // Steering: nosewheel + rudder + P-factor left-turning tendency + crosswind weathervaning
     const steer = c.rudder * (gs < 20 ? 25 : clamp(30 - gs * 0.3, 6, 25)) * clamp(gs / 6, 0, 1);
-    a.turnRate = steer;
-    a.heading = norm360(a.heading + steer * dt);
+    const groundPfactor =
+      p.powerType === "piston" && p.engines === 1 && gs > 4
+        ? -a.powerFraction * 1.45 * clamp(gs / 35, 0, 1)
+        : 0;
+    const weathervane = gs > 6 ? clamp(crosswindRight * 0.045, -2.5, 2.5) * clamp(gs / 30, 0, 1) : 0;
+    a.turnRate = steer + groundPfactor + weathervane;
+    a.heading = norm360(a.heading + a.turnRate * dt);
     a.bank = 0;
     a.rollRate = 0;
 
@@ -1057,6 +1077,18 @@ export class SimEngine {
     a.onGround = true;
     if (p.retractableGear && a.gearPosition < 0.95) {
       this.crash("Gear-up landing");
+      return;
+    }
+    // Oleo-strut bounce on hard (non-fatal) touchdowns when carrying flying speed
+    if (vs < -460 && vs > -780 && a.iasKt > p.v.so * 0.95) {
+      a.onGround = false;
+      a.altMslFt = ground + 1.5;
+      const bounceVsFpm = Math.min(260, Math.abs(vs) * 0.34);
+      const vFps = Math.max(a.tasKt * KT_TO_FPS, 30);
+      a.flightPathDeg = clamp(toDeg(Math.asin(clamp(bounceVsFpm / 60 / vFps, 0, 0.2))), 1.5, 7);
+      a.vsFpm = bounceVsFpm;
+      a.pitch = Math.max(a.pitch, a.flightPathDeg + 2);
+      this.emit("touchdown", `Bounced landing (${Math.round(vs)} fpm)`, { ...data, bounced: true });
       return;
     }
     if (

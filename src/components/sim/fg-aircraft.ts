@@ -37,6 +37,10 @@ export const FG_MODEL_FOR: Record<string, { file: string; lookalike?: string }> 
   b747: { file: "B747" },
   f16: { file: "f16" },
   f15: { file: "f15" },
+  c208: { file: "DHC6", lookalike: "high-wing turboprop utility airframe scaled to C208B" },
+  cj4: { file: "fokker100", lookalike: "rear-engine twin jet scaled to Citation CJ4" },
+  b777: { file: "b738", lookalike: "twin-engine Boeing airliner scaled to B777-300ER" },
+  fa18: { file: "f15", lookalike: "twin-tail supersonic fighter scaled to F/A-18E" },
 };
 
 export interface FgAircraft {

@@ -359,17 +359,37 @@ export class AirportScenery {
     if (termPos) {
       const isLarge = this.airport.size === "large";
       const isMed = this.airport.size === "medium";
+      const termD = isLarge ? 120 : isMed ? 68 : 34;
       boxes.push({
         x: termPos.x,
         y: termPos.y,
         z: termPos.z,
         angleRad,
         w: isLarge ? 32 : isMed ? 24 : 18,
-        d: isLarge ? 110 : isMed ? 64 : 32,
+        d: termD,
         h: isLarge ? 15 : isMed ? 11 : 7.5,
         style: 0.25,
         rgb: [176, 184, 194],
       });
+      // Jetway gate fingers extending toward the apron on medium & large airports
+      if (isLarge || isMed) {
+        const gates = isLarge ? [-40, -14, 14, 40] : [-18, 18];
+        for (const gOff of gates) {
+          const gp = trySite(baseOffset - side * 24, len * 0.48 + gOff, 32);
+          if (!gp) continue;
+          boxes.push({
+            x: gp.x,
+            y: gp.y,
+            z: gp.z + 3.5,
+            angleRad,
+            w: 18,
+            d: 3.6,
+            h: 3.4,
+            style: 0.2,
+            rgb: [210, 214, 220],
+          });
+        }
+      }
     }
 
     // Row of hangars

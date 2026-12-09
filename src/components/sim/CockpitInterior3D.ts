@@ -6,7 +6,13 @@ export type CockpitStyle = "ga" | "airliner" | "fighter";
 
 export function cockpitStyleFor(perf: AircraftPerf): CockpitStyle {
   if (perf.avionics === "airliner") return "airliner";
-  if (perf.id === "f16" || perf.id === "f15" || perf.id === "t6texan2" || perf.id === "p51d") {
+  if (
+    perf.id === "f16" ||
+    perf.id === "f15" ||
+    perf.id === "fa18" ||
+    perf.id === "t6texan2" ||
+    perf.id === "p51d"
+  ) {
     return "fighter";
   }
   return "ga";
@@ -65,10 +71,51 @@ function makeCompassCardTexture(): THREE.CanvasTexture {
   return t;
 }
 
+function makeHudReticleTexture(): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = c.height = 256;
+  const g = c.getContext("2d")!;
+  g.clearRect(0, 0, 256, 256);
+  g.strokeStyle = "#4ade80";
+  g.lineWidth = 3;
+  // Flight path marker (center circle + wings + tail)
+  g.beginPath();
+  g.arc(128, 128, 12, 0, Math.PI * 2);
+  g.stroke();
+  g.beginPath();
+  g.moveTo(96, 128);
+  g.lineTo(116, 128);
+  g.moveTo(140, 128);
+  g.lineTo(160, 128);
+  g.moveTo(128, 116);
+  g.lineTo(128, 102);
+  g.stroke();
+  // Pitch ladder bars
+  for (const dy of [-52, -26, 26, 52]) {
+    const w = Math.abs(dy) === 52 ? 42 : 30;
+    g.beginPath();
+    g.moveTo(128 - w - 18, 128 + dy);
+    g.lineTo(128 - 18, 128 + dy);
+    g.moveTo(128 + 18, 128 + dy);
+    g.lineTo(128 + w + 18, 128 + dy);
+    g.stroke();
+  }
+  // Heading ticks across top
+  for (let x = 44; x <= 212; x += 24) {
+    g.beginPath();
+    g.moveTo(x, 28);
+    g.lineTo(x, 40);
+    g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 /**
  * Realistic 3D cockpit interior rendered in camera space:
- * glareshield, windshield pillars/canopy bow, overhead compass, animated yoke/stick,
- * throttle quadrant, and subtle cockpit lighting.
+ * glareshield, warning annunciators, sun visors, overhead switches, windshield pillars/canopy bow,
+ * overhead compass, animated yoke/stick, throttle quadrant, flap lever, and trim wheel.
  */
 export function createCockpitInterior(perf: AircraftPerf): CockpitInterior {
   const style = cockpitStyleFor(perf);
@@ -77,6 +124,7 @@ export function createCockpitInterior(perf: AircraftPerf): CockpitInterior {
 
   const leatherTex = makeLeatherTexture();
   const compassTex = makeCompassCardTexture();
+  const hudTex = style === "fighter" ? makeHudReticleTexture() : null;
 
   const glareMat = new THREE.MeshStandardMaterial({
     map: leatherTex,
@@ -136,6 +184,31 @@ export function createCockpitInterior(perf: AircraftPerf): CockpitInterior {
   lowerPanel.position.set(0, -0.64, -0.74);
   root.add(lowerPanel);
 
+  // Glareshield Master Warning (red) & Master Caution (amber) annunciators + defrost vents
+  const warnMat = new THREE.MeshStandardMaterial({
+    color: 0x3b1111,
+    emissive: 0xff2b2b,
+    emissiveIntensity: 0.05,
+    roughness: 0.35,
+  });
+  const cautMat = new THREE.MeshStandardMaterial({
+    color: 0x3b2c0d,
+    emissive: 0xf59e0b,
+    emissiveIntensity: 0.05,
+    roughness: 0.35,
+  });
+  const warnBtn = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.018, 0.012), warnMat);
+  warnBtn.position.set(-0.24, -0.375, -0.665);
+  const cautBtn = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.018, 0.012), cautMat);
+  cautBtn.position.set(-0.195, -0.375, -0.665);
+  root.add(warnBtn, cautBtn);
+
+  for (const vx of [-0.22, 0, 0.22]) {
+    const vent = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.008, 0.032), gripMat);
+    vent.position.set(vx, -0.378, -0.82);
+    root.add(vent);
+  }
+
   // Windshield pillars & roof/canopy structure
   if (style === "fighter") {
     // Fighter canopy bow & HUD glass combiner
@@ -155,9 +228,10 @@ export function createCockpitInterior(perf: AircraftPerf): CockpitInterior {
     const hudGlass = new THREE.Mesh(
       new THREE.PlaneGeometry(0.22, 0.19),
       new THREE.MeshBasicMaterial({
+        map: hudTex,
         color: 0x38f28a,
         transparent: true,
-        opacity: 0.09,
+        opacity: 0.72,
         side: THREE.DoubleSide,
         depthWrite: false,
       }),
@@ -181,6 +255,29 @@ export function createCockpitInterior(perf: AircraftPerf): CockpitInterior {
     const header = new THREE.Mesh(new THREE.BoxGeometry(glareW * 0.96, 0.055, 0.12), trimMat);
     header.position.set(0, 0.46, -0.72);
     root.add(leftPost, rightPost, header);
+
+    // Translucent tinted sun visors along windshield header
+    const visorMat = new THREE.MeshStandardMaterial({
+      color: 0x101824,
+      transparent: true,
+      opacity: 0.42,
+      roughness: 0.2,
+      side: THREE.DoubleSide,
+    });
+    for (const sx of [-0.28, 0.32]) {
+      const visor = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.075), visorMat);
+      visor.position.set(sx, 0.415, -0.72);
+      visor.rotation.x = 0.25;
+      root.add(visor);
+    }
+
+    // Overhead switch panel backlit toggles (airliner & GA)
+    const switchLedMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    for (let i = 0; i < 6; i++) {
+      const sw = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.012, 0.012), i % 2 === 0 ? switchLedMat : metalMat);
+      sw.position.set(-0.2 + i * 0.045, 0.435, -0.68);
+      root.add(sw);
+    }
 
     if (style === "airliner") {
       // Airliner thick center windshield divider post
@@ -239,7 +336,16 @@ export function createCockpitInterior(perf: AircraftPerf): CockpitInterior {
     const rightHorn = leftHorn.clone();
     rightHorn.position.x = 0.155;
     rightHorn.rotation.z = -0.08;
-    yokeGroup.add(shaft, hub, leftBar, rightBar, leftHorn, rightHorn);
+    // Push-to-talk red trigger button + electric pitch trim thumb switch + center emblem
+    const ptt = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.015, 8), redKnobMat);
+    ptt.rotation.x = Math.PI / 2;
+    ptt.position.set(-0.155, 0.12, 0.012);
+    const trimSw = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.022, 0.014), metalMat);
+    trimSw.position.set(-0.128, 0.11, 0.012);
+    const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.008, 12), blueKnobMat);
+    badge.rotation.x = Math.PI / 2;
+    badge.position.set(0, 0, 0.016);
+    yokeGroup.add(shaft, hub, leftBar, rightBar, leftHorn, rightHorn, ptt, trimSw, badge);
   }
   root.add(yokeGroup);
 
@@ -270,12 +376,28 @@ export function createCockpitInterior(perf: AircraftPerf): CockpitInterior {
   }
   root.add(throttlePivot);
 
+  // Animated Flap lever & Pitch Trim wheel next to throttle quadrant
+  const flapPivot = new THREE.Group();
+  flapPivot.position.set(style === "fighter" ? -0.26 : 0.38, -0.47, -0.58);
+  const flapStem = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.11, 8), metalMat);
+  flapStem.position.y = 0.055;
+  const flapTip = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.014, 0.022), trimMat);
+  flapTip.position.y = 0.11;
+  flapPivot.add(flapStem, flapTip);
+  root.add(flapPivot);
+
+  const trimWheel = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.018, 16), gripMat);
+  trimWheel.rotation.z = Math.PI / 2;
+  trimWheel.position.set(style === "fighter" ? -0.41 : 0.20, -0.46, -0.57);
+  root.add(trimWheel);
+
   // Smooth head inertia state
   let headY = 0;
   let headX = 0;
   let rollSmooth = 0;
   let pitchSmooth = 0;
   let throttleSmooth = 0;
+  let flapSmooth = 0;
 
   const baseYokeZ = yokeGroup.position.z;
 
@@ -284,6 +406,9 @@ export function createCockpitInterior(perf: AircraftPerf): CockpitInterior {
     rollSmooth += (snap.controls.aileron - rollSmooth) * k;
     pitchSmooth += (snap.controls.elevator - pitchSmooth) * k;
     throttleSmooth += (snap.controls.throttle - throttleSmooth) * k;
+    const maxFlap = perf.flapDetents[perf.flapDetents.length - 1] || 30;
+    const flapNorm = snap.aircraft.flapsDeg / maxFlap;
+    flapSmooth += (flapNorm - flapSmooth) * k;
 
     if (style === "fighter") {
       yokeGroup.rotation.z = -rollSmooth * 0.35;
@@ -294,6 +419,15 @@ export function createCockpitInterior(perf: AircraftPerf): CockpitInterior {
     }
     // Throttle lever sweeps forward (-X rotation) as throttle increases
     throttlePivot.rotation.x = -0.45 + throttleSmooth * 0.9;
+    flapPivot.rotation.x = 0.35 - flapSmooth * 0.75;
+    trimWheel.rotation.x = snap.controls.trim * 2.4;
+
+    // Master Warning / Caution annunciators blink on stall, overspeed, or engine/gear alert
+    const blink = Math.floor(snap.aircraft.simTimeSec * 4) % 2 === 0;
+    const warnOn = snap.aircraft.stalled || snap.aircraft.overspeed;
+    const cautOn = snap.aircraft.stallWarning || (!snap.aircraft.engineRunning && !snap.aircraft.onGround);
+    warnMat.emissiveIntensity = warnOn && blink ? 2.2 : 0.05;
+    cautMat.emissiveIntensity = cautOn ? 1.4 : 0.05;
 
     // Live compass tape offset
     compassTex.offset.x = (snap.indicated.compass % 360) / 360;
@@ -318,6 +452,7 @@ export function createCockpitInterior(perf: AircraftPerf): CockpitInterior {
   function dispose() {
     leatherTex.dispose();
     compassTex.dispose();
+    hudTex?.dispose();
     root.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh) {

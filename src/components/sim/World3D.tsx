@@ -115,16 +115,83 @@ function runwayTexture(rw: Runway): THREE.CanvasTexture {
 
 function taxiTexture(): THREE.CanvasTexture {
   const c = document.createElement("canvas");
-  c.width = 32;
-  c.height = 64;
+  c.width = 64;
+  c.height = 128;
   const g = c.getContext("2d")!;
-  g.fillStyle = "#45474c";
-  g.fillRect(0, 0, 32, 64);
-  g.fillStyle = "#d9b13a";
-  g.fillRect(15, 0, 2, 64);
+  g.fillStyle = "#42454b";
+  g.fillRect(0, 0, 64, 128);
+  // Subtle asphalt grain
+  for (let i = 0; i < 360; i++) {
+    g.fillStyle = i % 2 ? "rgba(255,255,255,0.03)" : "rgba(0,0,0,0.05)";
+    g.fillRect((i * 19) % 64, (i * 37) % 128, 2, 2);
+  }
+  // Double yellow edge lines
+  g.fillStyle = "#e6be3a";
+  g.fillRect(3, 0, 2, 128);
+  g.fillRect(7, 0, 2, 128);
+  g.fillRect(55, 0, 2, 128);
+  g.fillRect(59, 0, 2, 128);
+  // Black-bordered yellow centerline
+  g.fillStyle = "#181a1f";
+  g.fillRect(29, 0, 6, 128);
+  g.fillStyle = "#f2c94c";
+  g.fillRect(30.5, 0, 3, 128);
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+function airportGrassTexture(): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 256;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#496937";
+  g.fillRect(0, 0, 256, 256);
+  // Mowed airfield grass stripes
+  for (let x = 0; x < 256; x += 32) {
+    g.fillStyle = x % 64 === 0 ? "rgba(255,255,255,0.045)" : "rgba(0,0,0,0.045)";
+    g.fillRect(x, 0, 16, 256);
+  }
+  // Fine grass blade speckles
+  for (let i = 0; i < 3200; i++) {
+    const x = (i * 73) % 256;
+    const y = (i * 131) % 256;
+    g.fillStyle = i % 3 === 0 ? "rgba(115,155,75,0.22)" : "rgba(28,48,18,0.2)";
+    g.fillRect(x, y, 2, 3);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+function holdShortTexture(): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 64;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#42454b";
+  g.fillRect(0, 0, 128, 64);
+  // Yellow centerline
+  g.fillStyle = "#f2c94c";
+  g.fillRect(0, 30, 128, 4);
+  // Hold-short pattern: 2 solid yellow lines + 2 dashed yellow lines near runway side
+  g.fillStyle = "#181a1f";
+  g.fillRect(24, 0, 24, 64);
+  g.fillStyle = "#facc15";
+  g.fillRect(26, 0, 4, 64);
+  g.fillRect(32, 0, 4, 64);
+  for (let y = 4; y < 64; y += 14) {
+    g.fillRect(38, y, 3, 8);
+    g.fillRect(43, y, 3, 8);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
   return t;
 }
 
@@ -277,6 +344,17 @@ function buildAirport(
     mesh.rotation.y = -toRad(a.trueHeading);
     group.add(mesh);
 
+    // Lush mowed airfield grass infield flanking the runway and taxiway
+    const grassTex = airportGrassTexture();
+    grassTex.repeat.set(Math.max(4, Math.round((widthM + 260) / 36)), Math.max(8, Math.round((len + 260) / 36)));
+    const grassField = new THREE.Mesh(
+      new THREE.PlaneGeometry(widthM + 340, len + 220).rotateX(-Math.PI / 2),
+      new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.96, metalness: 0 }),
+    );
+    grassField.position.set(mid.x, mid.y + 0.04, mid.z);
+    grassField.rotation.y = mesh.rotation.y;
+    group.add(grassField);
+
     // Parallel taxiway (offset to the right of end A) + connectors
     const offsetM = (rw.widthFt / 2 + 350) * M;
     const right = new THREE.Vector3(
@@ -289,20 +367,28 @@ function buildAirport(
     const twTex = taxiTex.clone();
     twTex.repeat.set(1, len / 30);
     twTex.needsUpdate = true;
-    const twMesh = new THREE.Mesh(tw, new THREE.MeshLambertMaterial({ map: twTex }));
+    const twMesh = new THREE.Mesh(tw, new THREE.MeshStandardMaterial({ map: twTex, roughness: 0.88 }));
     twMesh.position.copy(mid).addScaledVector(right, offsetM);
     twMesh.position.y = mid.y + 0.1;
     twMesh.rotation.y = mesh.rotation.y;
     group.add(twMesh);
-    for (const f of [0.02, 0.5, 0.98]) {
+    const holdTex = holdShortTexture();
+    const signMat = new THREE.MeshBasicMaterial({ color: 0xdc2626 });
+    for (const f of [0.02, 0.34, 0.66, 0.98]) {
       const c = new THREE.PlaneGeometry(offsetM, 18);
       c.rotateX(-Math.PI / 2);
-      const cm = new THREE.Mesh(c, new THREE.MeshLambertMaterial({ color: 0x45474c }));
+      const cm = new THREE.Mesh(c, new THREE.MeshStandardMaterial({ map: holdTex, roughness: 0.88 }));
       const along = pA.clone().lerp(pB, f);
       cm.position.copy(along).addScaledVector(right, offsetM / 2);
       cm.position.y = mid.y + 0.12;
       cm.rotation.y = mesh.rotation.y;
       group.add(cm);
+      // Lighted red runway hold-short sign beside each connector
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.1, 0.35), signMat);
+      sign.position.copy(along).addScaledVector(right, widthM / 2 + 24);
+      sign.position.y = mid.y + 0.85;
+      sign.rotation.y = mesh.rotation.y;
+      group.add(sign);
     }
     // Apron with detailed hangars, terminal, fuel farm, windsock, and tower near the primary runway
     const apronCenter = mid.clone().addScaledVector(right, offsetM + 120);
@@ -334,6 +420,13 @@ function buildAirport(
           .addScaledVector(right, side * (widthM / 2 + 1.5));
         edgeLightPositions.push(p.x, mid.y + 0.6, p.z);
         edgeLightColors.push(1, 0.95, 0.8);
+        // Blue taxiway edge lights along the parallel taxiway
+        const tp = pA
+          .clone()
+          .addScaledVector(fwd, d)
+          .addScaledVector(right, offsetM + side * 11.2);
+        edgeLightPositions.push(tp.x, mid.y + 0.55, tp.z);
+        edgeLightColors.push(0.18, 0.52, 1.0);
       }
     }
     for (let k = -widthM / 2; k <= widthM / 2; k += 4) {

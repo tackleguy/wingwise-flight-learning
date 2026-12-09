@@ -35,6 +35,8 @@ export type ScenarioCategory = "free" | "vfr" | "ifr" | "emergency" | "checkride
 export interface ScenarioConfig {
   aircraftId: string;
   airport?: string;
+  runwayId?: string;
+  startMode?: "runway" | "gate" | "final" | "downwind";
   destination?: string;
   weatherKey?: string;
   timeOfDay?: number;
@@ -287,7 +289,38 @@ export const SCENARIOS: ScenarioDef[] = [
       const dep = requireAirport(cfg.airport ?? "KPAO");
       const dest = cfg.destination ? (getAirport(cfg.destination) ?? null) : null;
       const w = weatherFrom("scattered", cfg);
-      const end = chooseEnd(dep, w, cfg.aircraftId);
+      const end = chooseEnd(dep, w, cfg.aircraftId, cfg.runwayId);
+      const mode = cfg.startMode ?? "runway";
+      const perf = getPerf(cfg.aircraftId);
+      const startState: StartState = (() => {
+        if (mode === "final") return finalStart(dep, end, 3, cfg.aircraftId);
+        if (mode === "downwind") {
+          const abeam = destinationPoint(end.threshold.lat, end.threshold.lon, norm360(end.trueHeading - 90), 0.9);
+          return airStart(abeam.lat, abeam.lon, dep.elevationFt + 1000, norm360(end.trueHeading + 180), perf.v.y + 15, cfg.aircraftId);
+        }
+        if (mode === "gate") {
+          // Place on the apron facing the taxiway beside the primary runway midpoint
+          const rw0 = dep.runways[0]!;
+          const midLat = (rw0.ends[0].threshold.lat + rw0.ends[1].threshold.lat) / 2;
+          const midLon = (rw0.ends[0].threshold.lon + rw0.ends[1].threshold.lon) / 2;
+          const rightBrg = norm360(rw0.ends[0].trueHeading + 90);
+          const gatePt = destinationPoint(midLat, midLon, rightBrg, (rw0.widthFt / 2 + 760) / FT_PER_NM);
+          const ground = terrainElevationFt(gatePt.lat, gatePt.lon);
+          return {
+            lat: gatePt.lat,
+            lon: gatePt.lon,
+            altMslFt: ground,
+            groundElevFt: ground,
+            heading: norm360(rw0.ends[0].trueHeading - 90),
+            iasKt: 0,
+            onGround: true,
+            engineRunning: true,
+            throttle: 0,
+            gearDown: true,
+          };
+        }
+        return runwayStart(dep, end);
+      })();
       const objectives: Objective[] = [
         reach({
           id: "takeoff",
@@ -313,7 +346,7 @@ export const SCENARIOS: ScenarioDef[] = [
       return {
         options: {
           perfId: cfg.aircraftId,
-          start: runwayStart(dep, end),
+          start: startState,
           weather: w,
           magVar: dep.magVar,
         },
@@ -323,7 +356,13 @@ export const SCENARIOS: ScenarioDef[] = [
         landmarks: [],
         failures: [],
         instructions: [
-          `Depart ${dep.icao} ${rwyLabel(end)}${dest ? ` — destination ${dest.icao}` : ""}.`,
+          mode === "gate"
+            ? `At ${dep.icao} Gate G1 — taxi to ${rwyLabel(end)} for departure.`
+            : mode === "final"
+              ? `3 nm final for ${dep.icao} ${rwyLabel(end)}.`
+              : mode === "downwind"
+                ? `Left downwind for ${dep.icao} ${rwyLabel(end)}.`
+                : `Depart ${dep.icao} ${rwyLabel(end)}${dest ? ` — destination ${dest.icao}` : ""}.`,
         ],
         setup: (e) => e.loadFlightPlan(gpsPlanFor(dep, dest)),
         maxDurationSec: 3 * 3600,
