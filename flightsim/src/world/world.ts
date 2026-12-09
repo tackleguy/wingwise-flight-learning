@@ -150,15 +150,16 @@ export class World {
     this.globe = this.scene.globe;
 
     const layers = this.widget.imageryLayers;
-    layers.add(
-      new ImageryLayer(
-        new UrlTemplateImageryProvider({
-          url: "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg",
-          maximumLevel: 14,
-          credit: new Credit(ATTRIBUTION.sentinel, true),
-        }),
-      ),
+    const sentinelLayer = layers.addImageryProvider(
+      new UrlTemplateImageryProvider({
+        url: "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg",
+        maximumLevel: 14,
+        credit: new Credit(ATTRIBUTION.sentinel, true),
+      }),
     );
+    sentinelLayer.brightness = 1.04;
+    sentinelLayer.contrast = 1.08;
+    sentinelLayer.saturation = 1.14;
     this.nightLayer = new ImageryLayer(
       new UrlTemplateImageryProvider({
         url: "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_CityLights_2012/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpg",
@@ -202,13 +203,13 @@ export class World {
       this.scene.msaaSamples = 1;
       this.globe.tileCacheSize = 150;
     } else if (q === "medium") {
-      this.globe.maximumScreenSpaceError = 2.5;
+      this.globe.maximumScreenSpaceError = 2.0;
       w.useBrowserRecommendedResolution = true;
       w.resolutionScale = 1;
       this.scene.msaaSamples = 2;
       this.globe.tileCacheSize = 300;
     } else {
-      this.globe.maximumScreenSpaceError = 1.6;
+      this.globe.maximumScreenSpaceError = 1.2;
       w.useBrowserRecommendedResolution = false;
       w.resolutionScale = Math.min(dpr, 2) / dpr;
       this.scene.msaaSamples = 4;
@@ -233,6 +234,7 @@ export class World {
           rectangle: Rectangle.fromDegrees(-179.9, 17.5, -64.5, 71.6),
           credit: new Credit(ATTRIBUTION.usgs, true),
         }),
+        { brightness: 1.03, contrast: 1.07, saturation: 1.12 },
       );
       // Above the global imagery, below the night lights.
       layers.add(this.usgsLayer, layers.indexOf(this.nightLayer));

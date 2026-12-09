@@ -16,6 +16,7 @@ import { LIGHT_TYPE, beaconLight, edgeSpacingM, runwayLights, type LightSpec, ty
 import { buildSurfaceVertices, createSurfaceMesh, type SurfaceShared } from "./runway-surface";
 import type { TextureCache } from "./textures";
 import { createWindsockMesh, type SockSite, type WindsockShared } from "./windsock";
+import { createAirportBuildingsMesh, type AirportBuildingPlacement } from "./airport-buildings";
 
 /** Runways shorter / longer than this are treated as data errors and not drawn. */
 const MIN_RUNWAY_M = 60;
@@ -75,6 +76,7 @@ export class AirportScenery {
   private readonly surfaces: Mesh[] = [];
   private lights: Mesh | null = null;
   private windsock: Mesh | null = null;
+  private buildings: Mesh | null = null;
   private built: BuiltRunway[] = [];
   private lightsQuality: Quality | null = null;
 
@@ -186,6 +188,7 @@ export class AirportScenery {
     yield* this.buildLights(quality);
     if (this.isDisposed()) return;
     this.buildWindsocks();
+    this.buildAirportStructures();
     yield;
     if (!this.isDisposed()) this.state = "ready";
   }
@@ -317,6 +320,80 @@ export class AirportScenery {
     this.windsockCount = sites.length;
   }
 
+  /** Procedural control tower, terminal, and hangars placed beside the main runway (clear of all runways). */
+  private buildAirportStructures(): void {
+    if (!this.built.length) return;
+    const main = this.built[this.built.length - 1]!;
+    const hw = main.layout.widthM / 2;
+    const len = main.axis.lengthM;
+    const angleRad = Math.atan2(main.axis.rightN, main.axis.rightE);
+    const boxes: AirportBuildingPlacement[] = [];
+    const xyz = [0, 0, 0];
+
+    const trySite = (s: number, t: number, marginM: number) => {
+      const p = axisPoint(main.axis, s, t);
+      if (!this.clearOfRunways(p.lat, p.lon, marginM)) return null;
+      const ground = this.ctx.elevation.heightM(p.lat, p.lon) ?? main.hA + (main.hB - main.hA) * clamp(t / len, 0, 1);
+      toLocal(this.frame, p.lat, p.lon, ground, xyz);
+      return { x: xyz[0]!, y: xyz[1]!, z: xyz[2]! };
+    };
+
+    const side = trySite(hw + 145, len * 0.5, 55) ? 1 : -1;
+    const baseOffset = side * (hw + 145);
+
+    // Control tower (base + shaft + flared cab) for medium/large airports
+    if (this.airport.size !== "small") {
+      const tp = trySite(baseOffset + side * 25, len * 0.56, 48);
+      if (tp) {
+        const shaftH = this.airport.size === "large" ? 32 : 22;
+        boxes.push(
+          { x: tp.x, y: tp.y, z: tp.z, angleRad, w: 14, d: 14, h: 6, style: 0.45, rgb: [188, 186, 180] },
+          { x: tp.x, y: tp.y, z: tp.z + 6, angleRad, w: 7.5, d: 7.5, h: shaftH, style: 0.45, rgb: [200, 198, 194] },
+          { x: tp.x, y: tp.y, z: tp.z + 6 + shaftH, angleRad, w: 13, d: 13, h: 5.5, style: 0.15, rgb: [130, 152, 174] },
+        );
+      }
+    }
+
+    // Terminal / FBO concourse
+    const termPos = trySite(baseOffset, len * 0.48, 52);
+    if (termPos) {
+      const isLarge = this.airport.size === "large";
+      const isMed = this.airport.size === "medium";
+      boxes.push({
+        x: termPos.x,
+        y: termPos.y,
+        z: termPos.z,
+        angleRad,
+        w: isLarge ? 32 : isMed ? 24 : 18,
+        d: isLarge ? 110 : isMed ? 64 : 32,
+        h: isLarge ? 15 : isMed ? 11 : 7.5,
+        style: 0.25,
+        rgb: [176, 184, 194],
+      });
+    }
+
+    // Row of hangars
+    const hangarCount = this.airport.size === "small" ? 2 : 3;
+    for (let i = 0; i < hangarCount; i++) {
+      const hp = trySite(baseOffset + side * 12, len * 0.34 - i * 48, 45);
+      if (!hp) continue;
+      boxes.push({
+        x: hp.x,
+        y: hp.y,
+        z: hp.z,
+        angleRad,
+        w: 28,
+        d: 34,
+        h: 10,
+        style: 0.85,
+        rgb: i % 2 ? [174, 180, 188] : [188, 192, 196],
+      });
+    }
+
+    this.buildings = createAirportBuildingsMesh(this.ctx.context, this.modelMatrix, boxes, this.ctx.surfaceShared.env);
+    if (this.buildings) this.ctx.solidLayer.add(this.buildings);
+  }
+
   dispose(): void {
     if (this.state === "disposed") return;
     this.state = "disposed";
@@ -335,6 +412,11 @@ export class AirportScenery {
       ctx.solidLayer.remove(this.windsock);
       this.windsock.destroy();
       this.windsock = null;
+    }
+    if (this.buildings) {
+      ctx.solidLayer.remove(this.buildings);
+      this.buildings.destroy();
+      this.buildings = null;
     }
     this.built = [];
     this.runwayCount = this.lightCount = this.windsockCount = 0;

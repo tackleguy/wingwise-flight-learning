@@ -17,8 +17,8 @@ export interface BuildingBudget {
 /** Per quality: how far out tiles are loaded and how much of each tile is kept. null = no buildings. */
 export const BUILDING_BUDGET: Record<Quality, BuildingBudget | null> = {
   low: null,
-  medium: { radiusM: 2000, points: 3500 },
-  high: { radiusM: 3000, points: 8000 },
+  medium: { radiusM: 2400, points: 6500 },
+  high: { radiusM: 3000, points: 14000 },
 };
 
 // ---------------------------------------------------------------- tile maths (Web Mercator)

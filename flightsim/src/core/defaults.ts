@@ -77,7 +77,7 @@ export function defaultEnvironment(): Environment {
 export const DEFAULT_SETTINGS: Settings = {
   quality: "medium",
   units: "us",
-  hdUsImagery: false,
+  hdUsImagery: true,
   buildings: true,
   clouds3d: true,
   masterVolume: 0.8,

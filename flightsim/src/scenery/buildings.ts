@@ -23,42 +23,133 @@ import { Mesh, triangulate, type GlContext, type MeshLayer, type UniformMap } fr
 
 const TILEJSON_URL = "https://tiles.openfreemap.org/planet";
 /** Seconds between tile downloads (politeness). */
-const REQUEST_INTERVAL_S = 5;
-const MAX_CACHED_TILES = 18;
+const REQUEST_INTERVAL_S = 1.5;
+const MAX_CACHED_TILES = 28;
 /** No buildings are loaded when the aircraft is higher than this above the ground, ft. */
-const MAX_AGL_FT = 6000;
+const MAX_AGL_FT = 9000;
 
 // ---------------------------------------------------------------- drawing
 
-const VS = /* glsl */ `
+export const BUILDING_VS = /* glsl */ `
 in vec3 position;
 in vec3 normal;
+in vec4 facade;
 in vec4 color;
-out vec3 v_color;
+out vec3 v_baseColor;
+out vec3 v_normalEC;
+out vec3 v_posEC;
+out vec4 v_facade;
+out float v_day;
+out float v_nightMin;
 out float v_dist;
 uniform vec4 u_env;
 
 void main() {
   vec4 pe = czm_modelView * vec4(position, 1.0);
   gl_Position = czm_projection * pe;
+  v_posEC = pe.xyz;
   v_dist = length(pe.xyz);
   vec3 up = normalize(czm_normal * vec3(0.0, 0.0, 1.0));
-  float day = clamp(czm_getLambertDiffuse(czm_lightDirectionEC, up) * 7.14, 0.0, 1.0);
-  vec3 nEC = normalize(czm_normal * normal);
-  // sunlit faces brighter, shaded faces still readable; roofs get the sky
-  float sun = max(dot(nEC, czm_lightDirectionEC), 0.0);
-  float shade = 0.58 + 0.42 * sun + 0.08 * normal.z;
-  v_color = color.rgb * shade * mix(u_env.x, 1.0, day) * czm_lightColor;
+  v_day = clamp(czm_getLambertDiffuse(czm_lightDirectionEC, up) * 7.14, 0.0, 1.0);
+  v_normalEC = normalize(czm_normal * normal);
+  v_baseColor = color.rgb;
+  v_facade = facade;
+  v_nightMin = u_env.x;
 }
 `;
 
-const FS = /* glsl */ `
-in vec3 v_color;
+export const BUILDING_FS = /* glsl */ `
+in vec3 v_baseColor;
+in vec3 v_normalEC;
+in vec3 v_posEC;
+in vec4 v_facade;
+in float v_day;
+in float v_nightMin;
 in float v_dist;
+
+float hash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
 void main() {
+  vec3 n = normalize(v_normalEC);
+  vec3 l = normalize(czm_lightDirectionEC);
+  vec3 viewDir = normalize(-v_posEC);
+  float sun = max(dot(n, l), 0.0);
+  float dayLight = mix(v_nightMin, 1.0, v_day);
+  float night = 1.0 - v_day;
+  vec3 col;
+
+  if (v_facade.x < -0.5) {
+    // Roof surface with subtle gravel/tar grain and mechanical unit patches
+    vec2 rp = v_facade.yz;
+    float grain = hash21(floor(rp * 0.25)) * 0.09;
+    float hvac = step(0.88, hash21(floor(rp * 0.08) + v_facade.w * 19.0)) * 0.14;
+    vec3 roofCol = v_baseColor * (0.76 - grain + hvac);
+    float shade = 0.56 + 0.44 * sun;
+    col = roofCol * shade * dayLight * czm_lightColor;
+  } else {
+    float u = v_facade.x;
+    float v = v_facade.y;
+    float h = max(v_facade.z, 3.0);
+    float style = v_facade.w;
+    float isTower = step(22.0, h) * step(style, 0.68);
+    float isHangar = step(h, 13.0) * step(0.76, style);
+
+    float floorH = mix(3.2, 3.6, isTower);
+    float bayW = mix(2.8, 3.3, isTower);
+    vec2 cell = vec2(floor(u / bayW), floor(v / floorH));
+    vec2 f = fract(vec2(u / bayW, v / floorH));
+    float rnd = hash21(cell + floor(style * 97.0));
+
+    // Window mask by architectural archetype
+    float win = 0.0;
+    if (isTower > 0.5) {
+      // Glass curtain-wall office tower with dark spandrel floor bands
+      win = step(0.08, f.x) * step(f.x, 0.92) * step(0.18, f.y) * step(f.y, 0.88);
+    } else if (isHangar > 0.5) {
+      // Industrial/hangar corrugated metal walls with high clerestory windows
+      float topBand = step(h - 2.6, v) * step(v, h - 0.9);
+      win = topBand * step(0.15, f.x) * step(f.x, 0.85);
+    } else {
+      // Punched commercial/residential windows
+      win = step(0.20, f.x) * step(f.x, 0.80) * step(0.26, f.y) * step(f.y, 0.78);
+    }
+    // Keep roofline parapet & lowest plinth solid
+    win *= step(v, h - 0.75) * step(1.1, v);
+    // Fade fine windows gently at long distance so they never shimmer
+    float detailFade = 1.0 - smoothstep(1200.0, 2900.0, v_dist);
+    win *= detailFade;
+
+    // Wall color with subtle vertical base AO, floor ledge, and corrugated ribs on hangars
+    float ao = 0.74 + 0.26 * smoothstep(0.0, min(5.0, h * 0.35), v);
+    float rib = isHangar > 0.5 ? (0.94 + 0.06 * sin(u * 5.2)) : 1.0;
+    float ledge = 1.0 - 0.10 * step(f.y, 0.06) * detailFade;
+    float cornice = step(h - 0.7, v) * 0.10;
+    vec3 wallCol = v_baseColor * ao * rib * ledge + cornice;
+
+    // Glass pane color (sky-tinted dark glass with subtle per-room shade)
+    vec3 glassDay = mix(vec3(0.14, 0.22, 0.30), vec3(0.36, 0.50, 0.64), 0.35 + 0.55 * rnd);
+    vec3 baseCol = mix(wallCol, glassDay, win);
+
+    // Diffuse + glass specular + Fresnel sky reflection
+    float shade = 0.48 + 0.52 * sun;
+    vec3 halfV = normalize(l + viewDir);
+    float spec = pow(max(dot(n, halfV), 0.0), 32.0) * win * (0.45 + 0.45 * isTower) * v_day;
+    float fresnel = pow(1.0 - max(dot(n, viewDir), 0.0), 3.0) * win * 0.28 * v_day;
+    col = baseCol * shade * dayLight * czm_lightColor + vec3(0.95, 0.97, 1.0) * spec + vec3(0.55, 0.72, 0.90) * fresnel;
+
+    // Warm & cool lit windows at dusk/night
+    float lit = step(0.54, rnd) * win * smoothstep(0.08, 0.78, night);
+    vec3 glowCol = mix(vec3(1.0, 0.80, 0.48), vec3(0.82, 0.92, 1.0), step(0.84, rnd));
+    col += glowCol * lit * 1.15;
+  }
+
   float fog = 1.0 - exp(-pow(v_dist * czm_fogDensity, 2.0));
-  float lum = max(max(v_color.r, v_color.g), v_color.b);
-  out_FragColor = vec4(mix(v_color, vec3(0.62, 0.66, 0.70) * min(1.0, lum * 1.6), fog * 0.85), 1.0);
+  vec3 fogCol = mix(vec3(0.05, 0.07, 0.12), vec3(0.66, 0.74, 0.83), v_day);
+  out_FragColor = vec4(mix(col, fogCol, fog * 0.85), 1.0);
 }
 `;
 
@@ -70,8 +161,9 @@ const PALETTE: readonly (readonly [number, number, number])[] = [
   [168, 160, 146],
   [146, 148, 152],
   [182, 168, 150],
-  [160, 142, 128],
+  [168, 122, 104],
   [198, 194, 186],
+  [136, 148, 162],
 ];
 
 interface TileEntry {
@@ -304,7 +396,7 @@ export class Buildings {
       vertexCount += f.ring.length * 5; // 4 per wall + 1 roof
       indexCount += f.ring.length * 6 + Math.max(0, f.ring.length - 2) * 3;
     }
-    const FLOATS = 7;
+    const FLOATS = 11;
     const buffer = new ArrayBuffer(vertexCount * FLOATS * 4);
     const fl = new Float32Array(buffer);
     const u8 = new Uint8Array(buffer);
@@ -312,7 +404,20 @@ export class Buildings {
     let v = 0;
     let ix = 0;
     let radius = 0;
-    const put = (x: number, y: number, z: number, nx: number, ny: number, nz: number, rgb: readonly [number, number, number], dim: number) => {
+    const put = (
+      x: number,
+      y: number,
+      z: number,
+      nx: number,
+      ny: number,
+      nz: number,
+      fu: number,
+      fv: number,
+      fh: number,
+      fstyle: number,
+      rgb: readonly [number, number, number],
+      dim: number,
+    ) => {
       const o = v * FLOATS;
       fl[o] = x;
       fl[o + 1] = y;
@@ -320,7 +425,11 @@ export class Buildings {
       fl[o + 3] = nx;
       fl[o + 4] = ny;
       fl[o + 5] = nz;
-      const b = (o + 6) * 4;
+      fl[o + 6] = fu;
+      fl[o + 7] = fv;
+      fl[o + 8] = fh;
+      fl[o + 9] = fstyle;
+      const b = (o + 10) * 4;
       u8[b] = rgb[0] * dim;
       u8[b + 1] = rgb[1] * dim;
       u8[b + 2] = rgb[2] * dim;
@@ -361,7 +470,10 @@ export class Buildings {
       const z1 = zBase + f.heightM;
       const hash = (Math.abs(Math.round(cx * 31 + cy * 17)) + n * 7) % PALETTE.length;
       const rgb = PALETTE[hash]!;
+      const style = ((Math.abs(Math.round(cx * 53 + cy * 29)) + n * 13) % 100) / 100;
+      const hWall = Math.max(3, z1 - z0);
       // walls
+      let uCursor = 0;
       for (let i = 0; i < n; i++) {
         const j = (i + 1) % n;
         const ex = xs[j]! - xs[i]!;
@@ -369,10 +481,11 @@ export class Buildings {
         const len = Math.hypot(ex, ey) || 1;
         const nx = (flip * -ey) / len;
         const ny = (flip * ex) / len;
-        const a = put(xs[i]!, ys[i]!, z0, nx, ny, 0, rgb, 1);
-        const b = put(xs[j]!, ys[j]!, z0, nx, ny, 0, rgb, 1);
-        const c = put(xs[j]!, ys[j]!, z1, nx, ny, 0, rgb, 1);
-        const d = put(xs[i]!, ys[i]!, z1, nx, ny, 0, rgb, 1);
+        const a = put(xs[i]!, ys[i]!, z0, nx, ny, 0, uCursor, 0, hWall, style, rgb, 1);
+        const b = put(xs[j]!, ys[j]!, z0, nx, ny, 0, uCursor + len, 0, hWall, style, rgb, 1);
+        const c = put(xs[j]!, ys[j]!, z1, nx, ny, 0, uCursor + len, hWall, hWall, style, rgb, 1);
+        const d = put(xs[i]!, ys[i]!, z1, nx, ny, 0, uCursor, hWall, hWall, style, rgb, 1);
+        uCursor += len;
         indices[ix++] = a;
         indices[ix++] = b;
         indices[ix++] = c;
@@ -382,7 +495,7 @@ export class Buildings {
       }
       // flat roof, slightly darker
       const first = v;
-      for (let i = 0; i < n; i++) put(xs[i]!, ys[i]!, z1, 0, 0, 1, rgb, 0.82);
+      for (let i = 0; i < n; i++) put(xs[i]!, ys[i]!, z1, 0, 0, 1, -1, xs[i]!, ys[i]!, style, rgb, 0.84);
       const tris = triangulate(xs, ys);
       for (const t of tris) indices[ix++] = first + t;
       built++;
@@ -399,11 +512,12 @@ export class Buildings {
       attributes: [
         { name: "position", components: 3 },
         { name: "normal", components: 3 },
+        { name: "facade", components: 4 },
         { name: "color", components: 4, type: "ubyte" },
       ],
       indices: indices.subarray(0, ix),
-      vertexShader: VS,
-      fragmentShader: FS,
+      vertexShader: BUILDING_VS,
+      fragmentShader: BUILDING_FS,
       uniforms,
       modelMatrix,
       localCenter: new Cartesian3(0, 0, 0),

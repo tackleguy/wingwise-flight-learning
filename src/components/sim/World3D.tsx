@@ -14,6 +14,8 @@ import type { SimSnapshot } from "@/sim/types";
 import { animateFgAircraft, loadFgAircraft, type FgAircraft } from "./fg-aircraft";
 import { CrashScene } from "./crash-view";
 import { createCockpitInterior } from "./CockpitInterior3D";
+import { createSkyDome } from "./SkyDome3D";
+import { buildAirportStructures, buildSurroundingScenery, createSceneryAssets, type SceneryAssets } from "./Scenery3D";
 
 export type CameraMode = "cockpit" | "chase" | "orbit" | "tower";
 
@@ -127,8 +129,8 @@ function taxiTexture(): THREE.CanvasTexture {
 }
 
 function groundTexture(): THREE.CanvasTexture {
-  // Patchwork of fields, roads and darker vegetation — gives a sense of speed and height.
-  const n = 512;
+  // Detailed patchwork of farmland, hedgerows, roads and tree groves for crisp altitude/speed cues.
+  const n = 1024;
   const c = document.createElement("canvas");
   c.width = n;
   c.height = n;
@@ -138,27 +140,46 @@ function groundTexture(): THREE.CanvasTexture {
     seed = (seed * 16807) % 2147483647;
     return seed / 2147483647;
   };
-  g.fillStyle = "#b9b9b9";
+  g.fillStyle = "#9fa895";
   g.fillRect(0, 0, n, n);
-  const cell = 32;
+  const cell = 64;
   for (let y = 0; y < n; y += cell) {
     for (let x = 0; x < n; x += cell) {
-      const v = 0.78 + rnd() * 0.4;
+      const v = 0.76 + rnd() * 0.38;
       const tint = rnd();
-      const r = Math.round(255 * v * (tint > 0.85 ? 1.05 : 0.92));
-      const gg = Math.round(255 * v);
-      const b = Math.round(255 * v * (tint > 0.7 ? 0.82 : 0.9));
+      const r = Math.round(255 * v * (tint > 0.82 ? 1.08 : tint < 0.25 ? 0.82 : 0.92));
+      const gg = Math.round(255 * v * (tint < 0.25 ? 0.95 : 1.0));
+      const b = Math.round(255 * v * (tint > 0.65 ? 0.78 : 0.88));
       g.fillStyle = `rgb(${r},${gg},${b})`;
-      g.fillRect(x, y, cell - 1, cell - 1);
-      if (rnd() > 0.7) {
-        g.fillStyle = "rgba(0,0,0,0.12)";
-        for (let k = 0; k < 6; k++) g.fillRect(x + rnd() * cell, y + rnd() * cell, 3, 3);
+      g.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+      // Subtle crop plow rows on some fields
+      if (tint > 0.35 && tint < 0.78) {
+        g.fillStyle = "rgba(0,0,0,0.06)";
+        const horiz = rnd() > 0.5;
+        for (let s = 4; s < cell - 4; s += 6) {
+          if (horiz) g.fillRect(x + 2, y + s, cell - 4, 2);
+          else g.fillRect(x + s, y + 2, 2, cell - 4);
+        }
+      }
+      // Hedgerow / tree speckles along field edges
+      if (rnd() > 0.55) {
+        g.fillStyle = "rgba(28,52,22,0.24)";
+        for (let k = 0; k < 10; k++) {
+          g.beginPath();
+          g.arc(x + rnd() * cell, y + rnd() * cell, 2.5 + rnd() * 3.5, 0, Math.PI * 2);
+          g.fill();
+        }
       }
     }
   }
-  g.fillStyle = "rgba(255,255,255,0.35)";
-  g.fillRect(0, n / 2, n, 2);
-  g.fillRect(n / 3, 0, 2, n);
+  // Arterial roads with light shoulders
+  g.fillStyle = "rgba(90,94,98,0.55)";
+  g.fillRect(0, n / 2 - 2, n, 4);
+  g.fillRect(n / 3 - 2, 0, 4, n);
+  g.fillRect((n * 3) / 4 - 1, 0, 2, n);
+  g.fillStyle = "rgba(235,230,210,0.35)";
+  g.fillRect(0, n / 2, n, 1);
+  g.fillRect(n / 3, 0, 1, n);
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 8;
@@ -200,7 +221,12 @@ function buildTerrain(
   geo.computeVertexNormals();
   const tex = groundTexture();
   tex.repeat.set(size / 1600, size / 1600);
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: tex });
+  const mat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    map: tex,
+    roughness: 0.94,
+    metalness: 0.02,
+  });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = false;
   return mesh;
@@ -213,11 +239,17 @@ interface PapiSet {
   heading: number;
 }
 
-function buildAirport(origin: { lat: number; lon: number }, ap: Airport, taxiTex: THREE.Texture) {
+function buildAirport(
+  origin: { lat: number; lon: number },
+  ap: Airport,
+  taxiTex: THREE.Texture,
+  assets: SceneryAssets,
+) {
   const group = new THREE.Group();
   const papis: PapiSet[] = [];
   const edgeLightPositions: number[] = [];
   const edgeLightColors: number[] = [];
+  let builtStructures = false;
   for (const rw of ap.runways) {
     const a = rw.ends[0];
     const b = rw.ends[1];
@@ -234,7 +266,11 @@ function buildAirport(origin: { lat: number; lon: number }, ap: Airport, taxiTex
     const widthM = rw.widthFt * M;
     const geo = new THREE.PlaneGeometry(widthM, len);
     geo.rotateX(-Math.PI / 2);
-    const mat = new THREE.MeshLambertMaterial({ map: runwayTexture(rw) });
+    const mat = new THREE.MeshStandardMaterial({
+      map: runwayTexture(rw),
+      roughness: 0.86,
+      metalness: 0.05,
+    });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(mid.x, mid.y + 0.15, mid.z);
     // Plane's +Z (texture bottom) should face end A; heading of A is direction A→B.
@@ -268,30 +304,23 @@ function buildAirport(origin: { lat: number; lon: number }, ap: Airport, taxiTex
       cm.rotation.y = mesh.rotation.y;
       group.add(cm);
     }
-    // Apron with hangars near the taxiway midpoint
+    // Apron with detailed hangars, terminal, fuel farm, windsock, and tower near the primary runway
     const apronCenter = mid.clone().addScaledVector(right, offsetM + 120);
     const apron = new THREE.Mesh(
       new THREE.PlaneGeometry(220, Math.min(500, len * 0.3)).rotateX(-Math.PI / 2),
-      new THREE.MeshLambertMaterial({ color: 0x4d4f55 }),
+      new THREE.MeshStandardMaterial({ color: 0x4d4f55, roughness: 0.88 }),
     );
     apron.position.set(apronCenter.x, mid.y + 0.08, apronCenter.z);
     apron.rotation.y = mesh.rotation.y;
     group.add(apron);
-    for (let i = 0; i < 4; i++) {
-      const hangar = new THREE.Mesh(
-        new THREE.BoxGeometry(40, 12, 30),
-        new THREE.MeshLambertMaterial({ color: i % 2 ? 0x8a8f99 : 0x9aa0a8 }),
-      );
-      const along = (i - 1.5) * 60;
-      const fwd = new THREE.Vector3(
+    if (!builtStructures) {
+      builtStructures = true;
+      const fwdDir = new THREE.Vector3(
         Math.sin(toRad(a.trueHeading)),
         0,
         -Math.cos(toRad(a.trueHeading)),
       );
-      hangar.position.copy(apronCenter).addScaledVector(right, 140).addScaledVector(fwd, along);
-      hangar.position.y = mid.y + 6;
-      hangar.rotation.y = mesh.rotation.y;
-      group.add(hangar);
+      group.add(buildAirportStructures(ap, mid, right, fwdDir, mesh.rotation.y, offsetM, assets));
     }
 
     // Edge lights (white), threshold (green) and end (red) lights
@@ -353,28 +382,6 @@ function buildAirport(origin: { lat: number; lon: number }, ap: Airport, taxiTex
         heading: end.trueHeading,
       });
     }
-  }
-  // Control tower
-  if (ap.towered) {
-    const rw0 = ap.runways[0]!;
-    const c = toWorld(origin, ap.lat, ap.lon, ap.elevationFt);
-    const right = new THREE.Vector3(
-      Math.cos(toRad(rw0.ends[0].trueHeading)),
-      0,
-      Math.sin(toRad(rw0.ends[0].trueHeading)),
-    );
-    const pos = c.clone().addScaledVector(right, (rw0.widthFt / 2 + 900) * M);
-    const shaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(4, 5, 30, 10),
-      new THREE.MeshLambertMaterial({ color: 0xb8bcc4 }),
-    );
-    shaft.position.set(pos.x, c.y + 15, pos.z);
-    const cab = new THREE.Mesh(
-      new THREE.CylinderGeometry(8, 7, 6, 10),
-      new THREE.MeshLambertMaterial({ color: 0x1d3b55, emissive: 0x0b1a26 }),
-    );
-    cab.position.set(pos.x, c.y + 33, pos.z);
-    group.add(shaft, cab);
   }
   const lightGeo = new THREE.BufferGeometry();
   lightGeo.setAttribute("position", new THREE.Float32BufferAttribute(edgeLightPositions, 3));
@@ -570,14 +577,19 @@ function buildClouds(snap: SimSnapshot, center: THREE.Vector3) {
   }
   const count =
     w.cloudCover === "FEW" ? 70 : w.cloudCover === "SCT" ? 170 : w.cloudCover === "BKN" ? 240 : 0;
-  const puffMat = new THREE.MeshLambertMaterial({
-    color: 0xf2f4f7,
+  const puffMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.95,
+    metalness: 0,
     transparent: true,
     opacity: 0.92,
   });
   const puffGeo = new THREE.SphereGeometry(1, 10, 8);
-  const inst = new THREE.InstancedMesh(puffGeo, puffMat, count * 3);
+  const inst = new THREE.InstancedMesh(puffGeo, puffMat, count * 4);
   const m = new THREE.Matrix4();
+  const cTop = new THREE.Color(0xf8fafc);
+  const cMid = new THREE.Color(0xe6ecf2);
+  const cBase = new THREE.Color(0xc5ced9);
   let k = 0;
   let seed = 7;
   const rnd = () => {
@@ -588,21 +600,25 @@ function buildClouds(snap: SimSnapshot, center: THREE.Vector3) {
     const x = center.x + (rnd() - 0.5) * 60000;
     const z = center.z + (rnd() - 0.5) * 60000;
     const size = 250 + rnd() * 600;
-    for (let j = 0; j < 3; j++) {
-      const s = size * (0.6 + rnd() * 0.5);
+    for (let j = 0; j < 4; j++) {
+      const s = size * (j === 3 ? 0.55 + rnd() * 0.3 : 0.6 + rnd() * 0.5);
+      const hOff = j === 3 ? s * 0.68 : j === 0 ? s * 0.22 : s * 0.42;
       m.compose(
         new THREE.Vector3(
-          x + (rnd() - 0.5) * size * 1.4,
-          baseM + s * 0.35,
-          z + (rnd() - 0.5) * size * 1.4,
+          x + (rnd() - 0.5) * size * (j === 3 ? 0.65 : 1.4),
+          baseM + hOff,
+          z + (rnd() - 0.5) * size * (j === 3 ? 0.65 : 1.4),
         ),
         new THREE.Quaternion(),
-        new THREE.Vector3(s, s * 0.45, s * 0.9),
+        new THREE.Vector3(s, s * (j === 3 ? 0.58 : 0.42), s * 0.9),
       );
-      inst.setMatrixAt(k++, m);
+      inst.setMatrixAt(k, m);
+      inst.setColorAt(k, j === 3 ? cTop : j === 0 ? cBase : cMid);
+      k++;
     }
   }
   inst.count = k;
+  if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
   group.add(inst);
   return group;
 }
@@ -663,6 +679,8 @@ export function World3D({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality === "high" ? 2 : 1.25));
     renderer.setSize(el.clientWidth, el.clientHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.06;
     el.appendChild(renderer.domElement);
     renderer.domElement.style.display = "block";
 
@@ -677,6 +695,9 @@ export function World3D({
     const sun = new THREE.DirectionalLight(0xffffff, 1.4);
     scene.add(hemi, sun);
     scene.fog = new THREE.Fog(0xaab8c8, 2000, 40000);
+    const skyDome = createSkyDome();
+    scene.add(skyDome.mesh);
+    const sceneryAssets = createSceneryAssets();
 
     const snap0 = engine.getSnapshot();
     const perf = engine.perf;
@@ -705,6 +726,7 @@ export function World3D({
     let terrain: THREE.Mesh | null = null;
     let terrainCenter = new THREE.Vector3(1e9, 0, 1e9);
     let airportGroups: { group: THREE.Group; papis: PapiSet[]; lightPoints: THREE.Points }[] = [];
+    let surrounding: THREE.Group | null = null;
     let clouds: THREE.Group | null = null;
     let cloudKey = "";
     const taxiTex = taxiTexture();
@@ -723,12 +745,29 @@ export function World3D({
       }
       airportGroups = [];
       const ll = latLonFromLocal(origin, center.x / M, -center.z / M);
+      const nearbyAirports: Airport[] = [];
       for (const ap of AIRPORTS) {
         if (distanceNm(ll.lat, ll.lon, ap.lat, ap.lon) > 45) continue;
-        const built = buildAirport(origin, ap, taxiTex);
+        nearbyAirports.push(ap);
+        const built = buildAirport(origin, ap, taxiTex, sceneryAssets);
         scene.add(built.group);
         airportGroups.push(built);
       }
+      if (surrounding) {
+        scene.remove(surrounding);
+        surrounding.traverse((o) => {
+          (o as THREE.Mesh).geometry?.dispose();
+        });
+      }
+      surrounding = buildSurroundingScenery(
+        origin,
+        nearbyAirports,
+        terrainElevationFt,
+        (lat, lon, altFt) => toWorld(origin, lat, lon, altFt),
+        quality,
+        sceneryAssets,
+      );
+      scene.add(surrounding);
       void snap;
     };
 
@@ -831,13 +870,13 @@ export function World3D({
     const towerPos = (() => {
       const rw0 = towerAirport.runways[0];
       const c = toWorld(origin, towerAirport.lat, towerAirport.lon, towerAirport.elevationFt);
-      if (!rw0) return c.setY(c.y + 35);
+      if (!rw0) return c.setY(c.y + 44);
       const right = new THREE.Vector3(
         Math.cos(toRad(rw0.ends[0].trueHeading)),
         0,
         Math.sin(toRad(rw0.ends[0].trueHeading)),
       );
-      return c.addScaledVector(right, (rw0.widthFt / 2 + 900) * M).setY(c.y + 34);
+      return c.addScaledVector(right, (rw0.widthFt / 2 + 860) * M).setY(c.y + 44);
     })();
 
     let raf = 0;
@@ -926,12 +965,20 @@ export function World3D({
       const sky = skyColor(w.timeOfDay, overcast);
       const sunAlt = Math.sin(((w.timeOfDay - 6) / 12) * Math.PI);
       const dayF = Math.max(0, Math.min(1, sunAlt * 2 + 0.25));
-      hemi.intensity = 0.12 + dayF * (overcast ? 0.7 : 0.85);
-      sun.intensity = dayF * (overcast ? 0.35 : 1.4);
-      sun.position
-        .set(Math.cos(((w.timeOfDay - 6) / 12) * Math.PI) * 1000, Math.max(50, sunAlt * 1000), -400)
-        .add(pos);
+      const twilight = Math.max(0, 1 - Math.abs(sunAlt - 0.08) / 0.32);
+      hemi.intensity = 0.18 + dayF * (overcast ? 0.72 : 0.92);
+      hemi.color.setHex(twilight > 0.35 && !overcast ? 0xffd2a6 : 0xdceaff);
+      sun.intensity = dayF * (overcast ? 0.45 : 1.75);
+      sun.color.setHex(twilight > 0.3 ? 0xffa663 : 0xfff8eb);
+      const sunDir = new THREE.Vector3(
+        Math.cos(((w.timeOfDay - 6) / 12) * Math.PI),
+        sunAlt,
+        -0.4,
+      ).normalize();
+      sun.position.copy(sunDir).multiplyScalar(1200).add(pos);
+      if (sun.position.y < pos.y + 40) sun.position.y = pos.y + 40;
       sun.target.position.copy(pos);
+      sceneryAssets.setNight(1 - dayF);
       const visM = Math.min(60000, Math.max(200, w.visibilitySm * 1609));
       const base = w.cloudBaseFt !== null ? (a.groundElevFt + w.cloudBaseFt) * M : Infinity;
       const tops =
@@ -949,6 +996,7 @@ export function World3D({
         fog.near = 2;
         fog.far = 70;
         scene.background = fog.color.clone();
+        skyDome.mesh.visible = false;
       } else {
         fog.color
           .copy(sky)
@@ -956,7 +1004,8 @@ export function World3D({
           .multiplyScalar(0.35 + dayF * 0.65);
         fog.near = visM * 0.05;
         fog.far = visM * 1.15;
-        scene.background = sky.clone().multiplyScalar(0.3 + dayF * 0.7);
+        scene.background = null;
+        skyDome.mesh.visible = true;
       }
       const night = dayF < 0.3;
       for (const ag of airportGroups) {
@@ -1077,6 +1126,7 @@ export function World3D({
       const camLL = latLonFromLocal(origin, cam.position.x / M, -cam.position.z / M);
       const gY = terrainElevationFt(camLL.lat, camLL.lon) * M + 1.5;
       if (cam.position.y < gY) cam.position.y = gY;
+      if (skyDome.mesh.visible) skyDome.update(cam.position, sunDir, dayF, overcast);
       cam.updateProjectionMatrix();
       renderer.render(scene, cam);
       raf = requestAnimationFrame(frame);
@@ -1096,6 +1146,8 @@ export function World3D({
       renderer.domElement.removeEventListener("pointerdown", onDown);
       renderer.domElement.removeEventListener("wheel", onWheel);
       disposeObject(scene);
+      skyDome.dispose();
+      sceneryAssets.dispose();
       taxiTex.dispose();
       renderer.dispose();
       el.removeChild(renderer.domElement);
