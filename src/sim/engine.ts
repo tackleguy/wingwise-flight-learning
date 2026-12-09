@@ -17,6 +17,7 @@
  */
 import { getPerf } from "@/lib/data/aircraft-perf";
 import type { AircraftPerf } from "@/lib/data/types";
+import { gradeLanding } from "./landing";
 import {
   clamp,
   destinationPoint,
@@ -800,19 +801,21 @@ export class SimEngine {
     if (alpha < -0.25) cl = p.cl0 + flapCl + p.clAlpha * -0.25;
     const ar = aspect(p);
     const gearDrag = p.retractableGear ? a.gearPosition * 0.015 : 0;
+    // Ground effect: within one wingspan of the surface, induced drag drops and lift rises (realistic flare float).
+    const geRatio = clamp(1 - a.aglFt / p.wingSpanFt, 0, 1);
+    const inducedDragFactor = 1 - 0.42 * geRatio * geRatio;
     const cd =
       p.cd0 +
       this.flapFraction() * 0.045 +
       gearDrag +
-      (cl * cl) / (Math.PI * ar * p.oswald) +
+      ((cl * cl) / (Math.PI * ar * p.oswald)) * inducedDragFactor +
       (alpha > alphaStall ? 0.12 : 0);
     // Turbulence perturbs lift a little.
     const turb =
       w.turbulence > 0 && !a.onGround
         ? smoothNoise(a.simTimeSec * 1.7, 3) * 0.04 * w.turbulence
         : 0;
-    // Ground effect: within ~half a wingspan of the surface, lift increases slightly.
-    const groundEffect = 1 + 0.12 * clamp(1 - a.aglFt / (p.wingSpanFt * 0.5), 0, 1);
+    const groundEffect = 1 + 0.14 * geRatio * geRatio;
     let L = q * S * (cl + turb) * groundEffect;
     const D = q * S * cd;
     const T = this.thrust(V, sigma);
@@ -1075,10 +1078,31 @@ export class SimEngine {
       this.crash("Terrain impact");
       return;
     }
+    const rating = gradeLanding({
+      vsFpm: vs,
+      iasKt: a.iasKt,
+      bankDeg: a.bank,
+      pitchDeg: a.pitch,
+      lat: a.lat,
+      lon: a.lon,
+      headingDeg: a.heading,
+    });
     this.emit(
       "touchdown",
-      vs < -600 ? "Hard landing" : vs < -300 ? "Firm touchdown" : "Smooth touchdown",
-      data,
+      `${rating.smoothness} landing`,
+      {
+        ...data,
+        grade: rating.grade,
+        stars: rating.stars,
+        overallScore: rating.overallScore,
+        smoothness: rating.smoothness,
+        smoothnessScore: rating.smoothnessScore,
+        centerlineTier: rating.centerlineTier,
+        centerlineScore: rating.centerlineScore,
+        centerlineFt: rating.centerlineFt ?? 999,
+        onRunway: rating.onRunway,
+        runwayLabel: rating.runwayLabel ?? "",
+      },
     );
     a.vsFpm = 0;
     a.flightPathDeg = 0;

@@ -149,15 +149,24 @@ class Puffs {
   spawn(
     at: THREE.Vector3,
     vel: THREE.Vector3,
-    o: { life: number; size0: number; size1: number; alpha: number; color: number; rise: number },
+    o: {
+      life: number;
+      size0: number;
+      size1: number;
+      alpha: number;
+      color: number;
+      rise: number;
+      additive?: boolean;
+    },
   ): void {
-    if (this.live.length > 300) this.remove(0);
+    if (this.live.length > 480) this.remove(0);
     const mat = new THREE.SpriteMaterial({
       map: this.tex,
       color: o.color,
       transparent: true,
       depthWrite: false,
       opacity: 0,
+      blending: o.additive ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
     const sprite = new THREE.Sprite(mat);
     sprite.position.copy(at);
@@ -198,19 +207,99 @@ class Puffs {
   }
 
   smoke(at: THREE.Vector3): void {
-    const g = 0.16 + 0.08 * this.rand();
+    const g = 0.1 + 0.08 * this.rand();
     this.spawn(
       at.clone().setY(at.y + 1),
-      new THREE.Vector3(0.6 * (this.rand() - 0.5), 1.5 + this.rand(), 0.6 * (this.rand() - 0.5)),
+      new THREE.Vector3(1.1 * (this.rand() - 0.5), 2.4 + 1.8 * this.rand(), 1.1 * (this.rand() - 0.5)),
       {
-        life: 6 + 3 * this.rand(),
-        size0: 1,
-        size1: 7 + 4 * this.rand(),
-        alpha: 0.32,
+        life: 8 + 4 * this.rand(),
+        size0: 1.5,
+        size1: 11 + 6 * this.rand(),
+        alpha: 0.52,
         color: new THREE.Color(g, g, g).getHex(),
-        rise: 0.6,
+        rise: 1.1,
       },
     );
+  }
+
+  fireball(at: THREE.Vector3, strength: number): void {
+    const count = Math.round(6 + 16 * strength);
+    for (let i = 0; i < count; i++) {
+      const a = this.rand() * Math.PI * 2;
+      const sp = (2.5 + 9 * strength) * (0.3 + 0.7 * this.rand());
+      const hot = this.rand();
+      const color = hot > 0.65 ? 0xfff0b3 : hot > 0.3 ? 0xff7b1a : 0xe62e00;
+      this.spawn(
+        at.clone().setY(at.y + 0.5 + this.rand() * 0.8),
+        new THREE.Vector3(Math.cos(a) * sp, 2 + 6 * strength * this.rand(), Math.sin(a) * sp),
+        {
+          life: 0.6 + 0.9 * this.rand() + 0.5 * strength,
+          size0: 1.4 + 2.2 * strength,
+          size1: 5 + 9 * strength,
+          alpha: 0.9,
+          color,
+          rise: 2.2,
+          additive: true,
+        },
+      );
+    }
+    // Hot sparks shooting outward
+    const sparks = Math.round(8 + 18 * strength);
+    for (let i = 0; i < sparks; i++) {
+      const a = this.rand() * Math.PI * 2;
+      const sp = (6 + 16 * strength) * (0.4 + 0.6 * this.rand());
+      this.spawn(
+        at.clone().setY(at.y + 0.4),
+        new THREE.Vector3(Math.cos(a) * sp, 3 + 10 * this.rand(), Math.sin(a) * sp),
+        {
+          life: 0.45 + 0.7 * this.rand(),
+          size0: 0.25 + 0.2 * strength,
+          size1: 0.08,
+          alpha: 1,
+          color: 0xffd266,
+          rise: -6.5,
+          additive: true,
+        },
+      );
+    }
+  }
+
+  flame(at: THREE.Vector3): void {
+    const hot = this.rand();
+    const color = hot > 0.6 ? 0xffb833 : hot > 0.25 ? 0xff5a14 : 0xcc2200;
+    this.spawn(
+      at.clone().add(new THREE.Vector3((this.rand() - 0.5) * 2.2, 0.5, (this.rand() - 0.5) * 2.2)),
+      new THREE.Vector3((this.rand() - 0.5) * 1.4, 2.5 + 2.2 * this.rand(), (this.rand() - 0.5) * 1.4),
+      {
+        life: 0.45 + 0.55 * this.rand(),
+        size0: 1.4 + 1.2 * this.rand(),
+        size1: 3.4 + 2.2 * this.rand(),
+        alpha: 0.85,
+        color,
+        rise: 2.8,
+        additive: true,
+      },
+    );
+  }
+
+  tireSmoke(at: THREE.Vector3, strength: number): void {
+    const n = Math.round(5 + 8 * strength);
+    for (let i = 0; i < n; i++) {
+      const a = this.rand() * Math.PI * 2;
+      const sp = (1.2 + 3.5 * strength) * (0.3 + 0.7 * this.rand());
+      this.spawn(
+        at.clone().setY(at.y + 0.25),
+        new THREE.Vector3(Math.cos(a) * sp, 0.5 + 1.4 * this.rand(), Math.sin(a) * sp),
+        {
+          life: 1.2 + 1.4 * this.rand(),
+          size0: 0.6 + 0.5 * strength,
+          size1: 2.8 + 3.2 * strength,
+          alpha: 0.45 + 0.2 * strength,
+          color: 0xe6eaf0,
+          rise: 0.4,
+        },
+      );
+    }
   }
 
   update(dt: number): void {
@@ -320,11 +409,24 @@ export class CrashScene {
   readonly effects: THREE.Group;
   /** The wreck has come to rest (or the crash physics could not start). */
   settled = false;
+  /** Decaying impact camera shake (0..1) for World3D to read each frame. */
+  shakeIntensity = 0;
   private wreck: Wreck | null = null;
   private readonly puffs = new Puffs();
   private readonly thump = new Thump();
   private smokeLeft = 0;
   private smokeAcc = 0;
+  private fireLeft = 0;
+  private fireAcc = 0;
+  private readonly fireLight: THREE.PointLight;
+  private readonly scorchMarks: THREE.Mesh[] = [];
+  private readonly scorchGeo = new THREE.CircleGeometry(1, 16);
+  private readonly scorchMat = new THREE.MeshBasicMaterial({
+    color: 0x101012,
+    transparent: true,
+    opacity: 0.62,
+    depthWrite: false,
+  });
   private fg: FgAircraft | null = null;
   private readonly moved = new Set<THREE.Object3D>();
   private disposed = false;
@@ -343,6 +445,9 @@ export class CrashScene {
   ) {
     this.effects = new THREE.Group();
     this.effects.add(this.puffs.group);
+    this.fireLight = new THREE.PointLight(0xff6b1a, 0, 45, 1.5);
+    this.fireLight.visible = false;
+    this.effects.add(this.fireLight);
     this.shards = new THREE.InstancedMesh(
       new THREE.BoxGeometry(1, 1, 1),
       new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.35 }),
@@ -401,6 +506,23 @@ export class CrashScene {
     return this.wreck !== null;
   }
 
+  /** Trigger tire smoke & rubber chirp on a normal landing touchdown. */
+  touchdownPuff(lat: number, lon: number, altMslFt: number, vsFpm: number): void {
+    const strength = Math.max(0.25, Math.min(1, Math.abs(vsFpm) / 500));
+    this.puffs.tireSmoke(this.toWorld(lat, lon, altMslFt), strength);
+    this.thump.play(0.16 + strength * 0.25);
+  }
+
+  private addScorch(at: THREE.Vector3, radius: number): void {
+    if (this.scorchMarks.length > 18) return;
+    const m = new THREE.Mesh(this.scorchGeo, this.scorchMat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(at.x, at.y + 0.08, at.z);
+    m.scale.setScalar(radius);
+    this.effects.add(m);
+    this.scorchMarks.push(m);
+  }
+
   /**
    * Start from the engine's crash motion. `gearDropM` is how far the model's origin sits above its
    * wheels (the engine's altitude is the wheels'). Calls `onSettled` once everything has stopped.
@@ -415,7 +537,16 @@ export class CrashScene {
   ): Promise<void> {
     this.onSettled = onSettled;
     this.fg = fg;
-    this.thump.play(0.3 + m.gsKt / 80);
+    const energy = Math.min(1, 0.35 + m.gsKt / 75 + Math.abs(m.vsFpm) / 1400);
+    this.thump.play(energy);
+    this.shakeIntensity = Math.min(1, 0.45 + energy * 0.55);
+    const startPos = this.toWorld(m.lat, m.lon, m.altMslFt);
+    if (energy > 0.55) {
+      this.puffs.fireball(startPos, energy);
+      this.fireLeft = 22;
+      this.smokeLeft = 35;
+      this.addScorch(startPos, 2.5 + energy * 3.5);
+    }
     try {
       const R = await loadPhysics();
       if (this.disposed) return;
@@ -462,18 +593,42 @@ export class CrashScene {
     }
     if (!paused) {
       w.step(dt);
+      this.shakeIntensity *= Math.exp(-dt * 4.5);
       for (const im of w.drainImpacts()) {
-        this.puffs.dust(this.toWorld(im.lat, im.lon, im.altMslFt), im.strength);
-        if (im.strength > 0.12 || im.broke) this.thump.play(0.25 + im.strength);
-        if (im.strength > 0.7) this.smokeLeft = Math.max(this.smokeLeft, 25);
+        const at = this.toWorld(im.lat, im.lon, im.altMslFt);
+        this.puffs.dust(at, im.strength);
+        if (im.strength > 0.12 || im.broke) {
+          this.thump.play(0.25 + im.strength);
+          this.shakeIntensity = Math.max(this.shakeIntensity, Math.min(1, im.strength * 0.9));
+        }
+        if (im.strength > 0.45) {
+          this.puffs.fireball(at, im.strength);
+          this.addScorch(at, 1.8 + im.strength * 3.5);
+          this.fireLeft = Math.max(this.fireLeft, 20);
+          this.smokeLeft = Math.max(this.smokeLeft, 35);
+        }
       }
       if (w.settled) this.finish();
     }
     const pose = w.pose();
+    const at = this.toWorld(pose.lat, pose.lon, pose.altMslFt);
+    if (!paused && this.fireLeft > 0) {
+      this.fireLeft -= dt;
+      this.fireAcc += dt * 14 * Math.min(1, this.fireLeft / 6 + 0.25);
+      while (this.fireAcc >= 1) {
+        this.fireAcc -= 1;
+        this.puffs.flame(at);
+      }
+      this.fireLight.visible = true;
+      this.fireLight.position.set(at.x, at.y + 1.8, at.z);
+      this.fireLight.intensity =
+        (4.5 + Math.sin(performance.now() * 0.025) * 1.8) * Math.min(1, this.fireLeft / 4);
+    } else if (this.fireLight.visible) {
+      this.fireLight.visible = false;
+    }
     if (!paused && this.smokeLeft > 0) {
       this.smokeLeft -= dt;
-      this.smokeAcc += dt * 6 * Math.min(1, this.smokeLeft / 8 + 0.2);
-      const at = this.toWorld(pose.lat, pose.lon, pose.altMslFt);
+      this.smokeAcc += dt * 8 * Math.min(1, this.smokeLeft / 8 + 0.2);
       while (this.smokeAcc >= 1) {
         this.smokeAcc -= 1;
         this.puffs.smoke(at);
@@ -527,12 +682,19 @@ export class CrashScene {
     this.wreck = null;
     this.settled = false;
     this.smokeLeft = 0;
+    this.fireLeft = 0;
+    this.shakeIntensity = 0;
+    this.fireLight.visible = false;
+    for (const m of this.scorchMarks) this.effects.remove(m);
+    this.scorchMarks.length = 0;
   }
 
   dispose(): void {
     this.disposed = true;
     this.reset();
     this.puffs.dispose();
+    this.scorchGeo.dispose();
+    this.scorchMat.dispose();
     this.shards.geometry.dispose();
     (this.shards.material as THREE.Material).dispose();
     this.thump.close();

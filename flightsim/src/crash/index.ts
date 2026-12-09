@@ -64,6 +64,7 @@ function airframeOf(sim: Sim): Airframe {
 export function createCrash(world: World | null): CrashModule {
   let simRef: Sim | null = null;
   let off: (() => void) | null = null;
+  let offTd: (() => void) | null = null;
   let wreck: Wreck | null = null;
   let token = 0;
   let active = false;
@@ -88,7 +89,9 @@ export function createCrash(world: World | null): CrashModule {
     settled = false;
     const s = sim.state;
     const speedKt = Math.hypot(s.vNorthKt, s.vEastKt, s.vsFpm / 101.27);
-    sounds?.play(0.3 + speedKt / 80, sim.settings.masterVolume);
+    const energy = Math.min(1, 0.35 + speedKt / 75 + Math.abs(s.vsFpm) / 1400);
+    sounds?.play(energy, sim.settings.masterVolume);
+    if (energy > 0.5) effects?.impact(s.lat, s.lon, s.altMslFt, energy);
     // A flight model that went numerically wrong has no state worth continuing from.
     if (info.cause === "unstable" || ![s.lat, s.lon, s.altMslFt, s.pitch, s.roll, s.headingTrue].every(Number.isFinite)) {
       finish(sim);
@@ -167,8 +170,15 @@ export function createCrash(world: World | null): CrashModule {
     onSpawn(sim: Sim, _r: SpawnResult) {
       if (simRef !== sim) {
         off?.();
+        offTd?.();
         simRef = sim;
         off = sim.events.on("crash", (info) => begin(sim, info));
+        offTd = sim.events.on("touchdown", (td) => {
+          if (!sim.state.crash) {
+            const strength = Math.max(0.25, Math.min(1, Math.abs(td.vsFpm) / 500));
+            effects?.touchdown(td.lat, td.lon, sim.state.altMslFt, strength);
+          }
+        });
       }
       token++;
       wreck?.dispose();

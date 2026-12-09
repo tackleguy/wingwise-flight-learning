@@ -37,6 +37,8 @@ import { InstrumentPanel } from "./InstrumentPanel";
 import { FlightDataStrip } from "./FlightDataStrip";
 import { Debrief, type DebriefData } from "./Debrief";
 import { SimAtcPanel, type SimAtcSummary } from "./SimAtcPanel";
+import { LandingBanner } from "./LandingBanner";
+import { gradeLanding, type LandingRating } from "@/sim/landing";
 
 const CAMERA_LABEL: Record<CameraMode, string> = {
   cockpit: "Cockpit",
@@ -120,6 +122,7 @@ function ActiveFlight({
   const [messages, setMessages] = useState<{ id: number; text: string; level: "info" | "warn" }[]>(
     [],
   );
+  const [lastLanding, setLastLanding] = useState<LandingRating | null>(null);
   const [debrief, setDebrief] = useState<DebriefData | null>(null);
   const [, force] = useState(0);
   const ended = useRef(false);
@@ -244,8 +247,18 @@ function ActiveFlight({
       for (const o of built.objectives) o.event(e, snap);
       if (e.type === "touchdown") {
         stats.current.landings += 1;
+        const rating = gradeLanding({
+          vsFpm: Number(e.data?.["vs"] ?? 0),
+          iasKt: Number(e.data?.["ias"] ?? snap.indicated.iasKt),
+          bankDeg: Number(e.data?.["bank"] ?? snap.aircraft.bank),
+          pitchDeg: Number(e.data?.["pitch"] ?? snap.aircraft.pitch),
+          lat: Number(e.data?.["lat"] ?? snap.aircraft.lat),
+          lon: Number(e.data?.["lon"] ?? snap.aircraft.lon),
+          headingDeg: Number(e.data?.["heading"] ?? snap.aircraft.heading),
+        });
+        setLastLanding(rating);
         pushMessage(
-          `${e.message} — ${e.data?.["vs"] ?? 0} fpm`,
+          `${rating.grade} · ${rating.summary}`,
           Number(e.data?.["vs"] ?? 0) < -600 ? "warn" : "info",
         );
       } else if (e.type === "crash") {
@@ -331,6 +344,9 @@ function ActiveFlight({
 
         {/* Top-left: scenario & objectives */}
         <div className="pointer-events-none absolute top-3 left-3 z-10 w-[min(340px,calc(100%-1.5rem))] space-y-2">
+          {lastLanding ? (
+            <LandingBanner rating={lastLanding} onDismiss={() => setLastLanding(null)} />
+          ) : null}
           <div className="pointer-events-auto rounded-md border border-white/10 bg-black/60 p-3 text-white backdrop-blur">
             <div className="flex items-start justify-between gap-2">
               <div>

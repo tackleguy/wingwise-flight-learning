@@ -66,7 +66,44 @@ const TRAINER: Omit<VisualSpec, "id"> = {
   gearNode: false,
 };
 
+const EXTRA_MODELS: Record<string, { url: string; spanM: number; lengthM: number; eye: V3; props: number; gearNode: boolean }> = {
+  da40: { url: "models/fg/da40.glb", spanM: 11.53, lengthM: 8.07, eye: [0.2, 0.25, 0.35], props: 1, gearNode: false },
+  sr22: { url: "models/fg/sr22.glb", spanM: 11.58, lengthM: 7.92, eye: [0.25, 0.28, 0.4], props: 1, gearNode: false },
+  be36: { url: "models/fg/be36.glb", spanM: 10.98, lengthM: 8.98, eye: [0.2, 0.25, 0.38], props: 1, gearNode: true },
+  pa34: { url: "models/fg/pa34.glb", spanM: 11.71, lengthM: 8.58, eye: [0.35, 0.32, 0.45], props: 2, gearNode: true },
+  be350: { url: "models/fg/be350.glb", spanM: 17.66, lengthM: 14.14, eye: [2.4, 0.42, 0.85], props: 2, gearNode: true },
+};
+
 export function visualSpecFor(id: string): VisualSpec {
+  const extra = EXTRA_MODELS[id];
+  if (extra) {
+    const hw = extra.spanM / 2;
+    const hl = extra.lengthM / 2;
+    const props = Array.from({ length: extra.props }, (_, i) => {
+      const sfx = i === 0 ? "" : `_${i + 1}`;
+      return { spin: `propeller${sfx}`, blades: `propeller_blades${sfx}`, disc: `propeller_disc${sfx}` };
+    });
+    return {
+      id,
+      url: extra.url,
+      fg: true,
+      eye: extra.eye,
+      spanM: extra.spanM,
+      lengthM: extra.lengthM,
+      lights: {
+        beacon: [-hl * 0.7, 0, 1.4],
+        navLeft: [-0.2, hw - 0.05, 0.2],
+        navRight: [-0.2, -hw + 0.05, 0.2],
+        strobeLeft: [-0.35, hw - 0.05, 0.2],
+        strobeRight: [-0.35, -hw + 0.05, 0.2],
+        tail: [-hl, 0, 1.1],
+        landing: [hl * 0.65, 0.2, -0.3],
+        taxi: [hl * 0.65, -0.2, -0.3],
+      },
+      propellers: props,
+      gearNode: extra.gearNode,
+    };
+  }
   const m = (FG_MODELS as Record<string, FgModelMeta | undefined>)[id];
   if (!m || !m.url) return { id, ...TRAINER };
   const props = m.propellers.map((p, i) => {

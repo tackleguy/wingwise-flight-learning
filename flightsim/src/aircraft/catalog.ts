@@ -17,7 +17,7 @@
 import { AIRCRAFT } from "@/core/defaults";
 import type { AircraftSpec } from "@/core/types";
 
-export type AircraftId = "c172p" | "c182" | "pa28" | "J3Cub" | "c310" | "DHC6" | "p51d" | "A320" | "f16" | "t6texan2" | "b738" | "B747" | "B17" | "f15" | "fokker100";
+export type AircraftId = "c172p" | "c182" | "pa28" | "da40" | "sr22" | "be36" | "J3Cub" | "c310" | "pa34" | "be350" | "DHC6" | "p51d" | "A320" | "f16" | "t6texan2" | "b738" | "B747" | "B17" | "f15" | "fokker100";
 export type EngineKind = "piston" | "turboprop" | "jet";
 /** What part of the airframe a non-wheel contact point is (decides the crash message). */
 export type StrikePart = "wing" | "nose" | "tail" | "engine" | "body" | "propeller";
@@ -649,6 +649,79 @@ export const AIRCRAFT_LIST: readonly Aircraft[] = [
     takeoffTrim: 0.3,
     takeoffFlapIndex: 1,
     realism: "JSBSim's Fokker 100 with fixes by this project (its centre of gravity was behind the point that keeps it stable in pitch, and its wing tips were twice too far out); not tuned. It needs more speed than the real aircraft to lift off (measured: about 150 knots; a real one about 135). No autopilot.",
+  },
+  {
+    ...C172P,
+    id: "da40",
+    name: "Diamond DA40 Diamond Star",
+    shortName: "Diamond DA40",
+    category: "Modern trainer",
+    blurb: "A sleek composite four-seater with a panoramic bubble canopy and crisp handling.",
+    tips: "Release parking brake (B), full throttle (W), lift off smoothly around 58 knots.",
+    jsbsim: "c172p",
+    realism: "Uses the FlightGear DA40 3D model with the tuned trainer piston flight model.",
+  },
+  {
+    ...C172P,
+    id: "sr22",
+    name: "Cirrus SR22",
+    shortName: "Cirrus SR22",
+    category: "High-performance single",
+    blurb: "A fast, modern composite single-engine tourer built for cross-country speed.",
+    tips: "Full throttle (W), keep straight on the centerline, rotate smoothly around 68 knots.",
+    jsbsim: "c182",
+    cruiseKt: 155,
+    asiMaxKt: 220,
+    constantSpeedProp: true,
+    realism: "Uses the FlightGear Cirrus SR22 3D model with the high-performance single flight model.",
+  },
+  {
+    ...C172P,
+    id: "be36",
+    name: "Beechcraft Bonanza A36",
+    shortName: "Bonanza A36",
+    category: "Complex single",
+    blurb: "A classic high-performance retractable-gear single with crisp control feel.",
+    tips: "Full throttle (W), lift off around 70 knots, then raise the landing gear with G.",
+    jsbsim: "c182",
+    cruiseKt: 160,
+    asiMaxKt: 240,
+    retractableGear: true,
+    constantSpeedProp: true,
+    realism: "Uses the FlightGear low-wing retractable 3D model with the high-performance single flight model.",
+  },
+  {
+    ...C172P,
+    id: "pa34",
+    name: "Piper PA-34 Seneca",
+    shortName: "Piper Seneca",
+    category: "Light twin",
+    blurb: "A dependable twin-engine trainer for multi-engine and instrument flying.",
+    tips: "Full throttle (W), accelerate to 80 knots, rotate smoothly, and raise gear with G.",
+    jsbsim: "c310",
+    engines: 2,
+    cruiseKt: 165,
+    asiMaxKt: 240,
+    retractableGear: true,
+    constantSpeedProp: true,
+    realism: "Uses the FlightGear Piper Seneca 3D model with the light-twin flight model.",
+  },
+  {
+    ...C172P,
+    id: "be350",
+    name: "Beechcraft King Air 350",
+    shortName: "King Air 350",
+    category: "Turboprop twin",
+    blurb: "A flagship twin-turboprop executive aircraft with strong climb and short-field agility.",
+    tips: "Advance power smoothly, rotate at 95 knots, and raise landing gear (G) once climbing.",
+    jsbsim: "DHC6",
+    engines: 2,
+    engine: "turboprop",
+    cruiseKt: 220,
+    asiMaxKt: 300,
+    retractableGear: true,
+    constantSpeedProp: true,
+    realism: "Uses the FlightGear King Air 3D model with the twin-turboprop flight model.",
   },
 ];
 

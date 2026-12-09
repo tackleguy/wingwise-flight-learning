@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AIRCRAFT_LIST, getAircraft, type AircraftId } from "@/aircraft/catalog";
 import { Runtime } from "@/app/runtime";
+import { gradeTouchdown, type LandingRating } from "@/core/landing";
 import type { SpawnKind } from "@/core/types";
 import type { AirportSummary } from "@/data/world-data";
 import { basicKeyboard } from "@/dev/basic";
@@ -23,6 +24,8 @@ import { Walkaround } from "@/training/ui/Walkaround";
 import { createViews, type ViewsModule } from "@/views";
 import { createWeather, type WeatherApi } from "@/weather";
 import { ATTRIBUTION } from "@/world/world";
+import { LandingCard } from "./LandingCard";
+import { CockpitFrame } from "./CockpitFrame";
 
 interface Mods {
   rt: Runtime;
@@ -78,6 +81,7 @@ export function App() {
   const [wx, setWx] = useState("real");
   const [time, setTime] = useState(0);
   const [toast, setToast] = useState("");
+  const [landing, setLanding] = useState<LandingRating | null>(null);
   const [help, setHelp] = useState(false);
   const [credits, setCredits] = useState(false);
   const [explain, setExplain] = useState(false);
@@ -150,6 +154,15 @@ export function App() {
         offs.push(views.attach(worldEl.current!));
         offs.push(sim.events.on("message", (m) => setToast(m.text)));
         offs.push(sim.events.on("pause", (p) => setPaused(p.paused)));
+        offs.push(
+          sim.events.on("touchdown", (td) => {
+            if (sim.state.crash) return;
+            const nearby = rt.data.runwaysNear(td.lat, td.lon, 3);
+            const r = gradeTouchdown(td, nearby, rt.data.nearestAirport(td.lat, td.lon)?.ident ?? null);
+            setLanding(r);
+          }),
+        );
+        offs.push(sim.events.on("spawn", () => setLanding(null)));
         offs.push(sim.events.on("crash", (c) => setToast(`Crash: ${c.reason}`)));
         offs.push(
           sim.events.on("crashSettled", (e) => {
@@ -311,6 +324,7 @@ export function App() {
 
       {flying && m && (
         <>
+          <CockpitFrame key={`frame-${flownId}`} sim={m.rt.sim} views={m.views} />
           <CockpitPanel key={flownId} sim={m.rt.sim} explainMode={explain} onExplain={setCard} onCoverage={(f) => m.views.setCockpitHorizonFraction(f > 0 ? Math.max(0.2, (1 - f) * 0.62) : 0.5)} />
           <div className="absolute left-2 top-2 z-20 flex flex-wrap items-center gap-1.5">
             <button className={btn} onClick={() => setMenu(true)}>Menu</button>
@@ -325,6 +339,7 @@ export function App() {
           {explain && !card && <div className="absolute left-1/2 top-14 z-20 -translate-x-1/2 rounded-md bg-sky-700/90 px-3 py-1.5 text-sm">Tap any instrument to have it explained.</div>}
           {paused && <div className="absolute left-1/2 top-1/3 z-20 -translate-x-1/2 rounded-lg bg-slate-900/85 px-5 py-3 text-lg font-semibold">Paused — press P to continue</div>}
           {card && <ExplainCard id={card} sim={m.rt.sim} onClose={() => setCard(null)} />}
+          {landing && !menu && <LandingCard rating={landing} onClose={() => setLanding(null)} />}
         </>
       )}
 
@@ -337,7 +352,7 @@ export function App() {
               <img src="./favicon.svg" alt="" width={32} height={32} className="shrink-0" />
               SkyReady Flight Simulator
             </h1>
-            <p className="mt-1 text-sm text-slate-300">Fly fifteen aircraft — from a Cessna trainer to a Boeing 747 — with FlightGear's flight physics, from any airport in the world. Free, in your browser.</p>
+            <p className="mt-1 text-sm text-slate-300">Fly twenty aircraft — from a Cessna trainer and Cirrus SR22 to a Boeing 747 and F-16 — with FlightGear's flight physics, from any airport in the world. Free, in your browser.</p>
             <p className="mt-3 rounded-md border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">{DISCLAIMER}</p>
 
             {error ? (

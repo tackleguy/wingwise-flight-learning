@@ -26,6 +26,17 @@ export const FG_MODEL_FOR: Record<string, { file: string; lookalike?: string }> 
   be350: { file: "be350" },
   b738: { file: "b738" },
   a320: { file: "A320" },
+  j3cub: { file: "J3Cub" },
+  c182: { file: "c182" },
+  c310: { file: "c310" },
+  dhc6: { file: "DHC6" },
+  t6texan2: { file: "t6texan2" },
+  p51d: { file: "p51d" },
+  b17: { file: "B17" },
+  fokker100: { file: "fokker100" },
+  b747: { file: "B747" },
+  f16: { file: "f16" },
+  f15: { file: "f15" },
 };
 
 export interface FgAircraft {

@@ -13,6 +13,7 @@ import type { Landmark } from "@/sim/scenarios";
 import type { SimSnapshot } from "@/sim/types";
 import { animateFgAircraft, loadFgAircraft, type FgAircraft } from "./fg-aircraft";
 import { CrashScene } from "./crash-view";
+import { createCockpitInterior } from "./CockpitInterior3D";
 
 export type CameraMode = "cockpit" | "chase" | "orbit" | "tower";
 
@@ -843,9 +844,21 @@ export function World3D({
     // Crash physics: after a crash the wreck moves on (src/components/sim/crash-view.ts)
     const crash = new CrashScene((lat, lon, altFt) => toWorld(origin, lat, lon, altFt));
     scene.add(crash.effects);
+    // 3D cockpit interior (glareshield, pillars, animated yoke & throttle) attached to camera in cockpit view
+    const cockpit = createCockpitInterior(perf);
+    cam.add(cockpit.root);
+    scene.add(cam);
+    let touchdownJolt = 0;
     let crashAz = 0;
     let crashRpm = 0;
     const offCrash = engine.onEvent((e) => {
+      if (e.type === "touchdown") {
+        const vs = Number(e.data?.["vs"] ?? -150);
+        const sNow = engine.getSnapshot();
+        crash.touchdownPuff(sNow.aircraft.lat, sNow.aircraft.lon, sNow.aircraft.altMslFt, vs);
+        touchdownJolt = Math.min(1, Math.abs(vs) / 450);
+        return;
+      }
       const m = engine.crashMotion;
       if (e.type !== "crash" || !m) return;
       crashRpm = engine.getSnapshot().aircraft.rpm;
@@ -997,6 +1010,9 @@ export function World3D({
       // after a crash the cockpit and chase views give way to a slow orbit round the wreck
       const crashCam = crash.active && (mode === "cockpit" || mode === "chase");
       model.group.visible = crashCam || mode !== "cockpit";
+      cockpit.root.visible = !crashCam && mode === "cockpit";
+      touchdownJolt *= Math.exp(-dt * 7);
+      if (cockpit.root.visible) cockpit.update(s, dt, touchdownJolt);
       if (crashCam) {
         if (!s.paused) crashAz += dt * 0.08;
         const dist = Math.max(45, (model.fg ? model.fg.spanM : perf.wingSpanFt * M) * 4.2);
@@ -1007,6 +1023,12 @@ export function World3D({
           Math.cos(crashAz) * Math.cos(el),
         ).multiplyScalar(dist);
         cam.position.copy(model.group.position).add(off);
+        if (crash.shakeIntensity > 0.01) {
+          const sh = crash.shakeIntensity * 1.4;
+          cam.position.x += (Math.random() - 0.5) * sh;
+          cam.position.y += (Math.random() - 0.5) * sh;
+          cam.position.z += (Math.random() - 0.5) * sh;
+        }
         cam.lookAt(model.group.position);
         cam.fov = 55;
       } else if (mode === "cockpit") {
@@ -1065,6 +1087,8 @@ export function World3D({
       disposed = true;
       offCrash();
       crash.dispose();
+      cockpit.dispose();
+      scene.remove(cam);
       cancelAnimationFrame(raf);
       ro.disconnect();
       window.removeEventListener("pointerup", onUp);

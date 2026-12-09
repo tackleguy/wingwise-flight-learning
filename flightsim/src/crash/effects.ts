@@ -12,7 +12,7 @@ import type { World } from "@/world/world";
 import { DEBRIS_COLORS, MAX_DEBRIS, type Debris } from "./wreck";
 
 const M_PER_FT = 0.3048;
-const MAX = 360;
+const MAX = 520;
 
 interface Puff {
   bb: Billboard;
@@ -24,6 +24,8 @@ interface Puff {
   size1: number;
   alpha: number;
   rgb: [number, number, number];
+  /** Self-lit flames & sparks stay bright at night. */
+  unlit?: boolean;
   /** Upward drift that grows with age (smoke rises). */
   rise: number;
   up: Cartesian3;
@@ -92,6 +94,8 @@ export class CrashEffects {
   private readonly rand = rng(20261116);
   private smokeLeft = 0;
   private smokeAcc = 0;
+  private fireLeft = 0;
+  private fireAcc = 0;
   private light = 1;
   private readonly enu = new Matrix4();
   /** The crash's fragments: one chip each (spinning, foreshortened as it tumbles). */
@@ -176,21 +180,98 @@ export class CrashEffects {
         rise: 0.2,
       });
     }
-    if (strength > 0.7) this.smokeLeft = Math.max(this.smokeLeft, 25);
+    if (strength > 0.42) {
+      // Fireball + hot sparks on heavy impact
+      const fireN = Math.round(6 + 14 * strength);
+      for (let i = 0; i < fireN; i++) {
+        const a = this.rand() * Math.PI * 2;
+        const sp = (2 + 8 * strength) * (0.3 + 0.7 * this.rand());
+        const vEnu = Cartesian3.fromElements(Math.cos(a) * sp, Math.sin(a) * sp, 1.8 + 5.5 * strength * this.rand(), this.v);
+        const hot = this.rand();
+        const rgb: [number, number, number] = hot > 0.65 ? [1, 0.94, 0.68] : hot > 0.3 ? [1, 0.48, 0.08] : [0.9, 0.16, 0.02];
+        this.spawn(base, Matrix4.multiplyByPointAsVector(this.enu, vEnu, new Cartesian3()), {
+          life: 0.55 + 0.85 * this.rand() + 0.4 * strength,
+          size0: 1.4 + 2.2 * strength,
+          size1: 4.5 + 8 * strength,
+          alpha: 0.92,
+          rgb,
+          unlit: true,
+          rise: 2.0,
+        });
+      }
+      const sparks = Math.round(8 + 14 * strength);
+      for (let i = 0; i < sparks; i++) {
+        const a = this.rand() * Math.PI * 2;
+        const sp = (6 + 15 * strength) * (0.4 + 0.6 * this.rand());
+        const vEnu = Cartesian3.fromElements(Math.cos(a) * sp, Math.sin(a) * sp, 2.5 + 8 * this.rand(), this.v);
+        this.spawn(base, Matrix4.multiplyByPointAsVector(this.enu, vEnu, new Cartesian3()), {
+          life: 0.4 + 0.6 * this.rand(),
+          size0: 0.35 + 0.25 * strength,
+          size1: 0.1,
+          alpha: 1,
+          rgb: [1, 0.85, 0.35],
+          unlit: true,
+          rise: -5.5,
+        });
+      }
+      this.fireLeft = Math.max(this.fireLeft, 20);
+      this.smokeLeft = Math.max(this.smokeLeft, 35);
+    }
+  }
+
+  /** Tire smoke puff on a normal landing touchdown. */
+  touchdown(lat: number, lon: number, altMslFt: number, strength: number): void {
+    const n = Math.round(5 + 8 * strength);
+    const base = Cartesian3.fromDegrees(lon, lat, altMslFt * M_PER_FT + 0.25);
+    Transforms.eastNorthUpToFixedFrame(base, undefined, this.enu);
+    for (let i = 0; i < n; i++) {
+      const a = this.rand() * Math.PI * 2;
+      const sp = (1.2 + 3.5 * strength) * (0.3 + 0.7 * this.rand());
+      const vEnu = Cartesian3.fromElements(Math.cos(a) * sp, Math.sin(a) * sp, 0.4 + 1.2 * this.rand(), this.v);
+      this.spawn(base, Matrix4.multiplyByPointAsVector(this.enu, vEnu, new Cartesian3()), {
+        life: 1.2 + 1.4 * this.rand(),
+        size0: 0.6 + 0.5 * strength,
+        size1: 2.8 + 3.2 * strength,
+        alpha: 0.45 + 0.2 * strength,
+        rgb: [0.9, 0.92, 0.95],
+        rise: 0.35,
+      });
+    }
   }
 
   /** Call every frame; `smokeFrom` is where smoke rises from (the fuselage), if anywhere. */
   update(dt: number, smokeFrom: { lat: number; lon: number; altMslFt: number } | null): void {
+    if (dt > 0 && this.fireLeft > 0 && smokeFrom) {
+      this.fireLeft -= dt;
+      this.fireAcc += dt * 12 * Math.min(1, this.fireLeft / 6 + 0.25);
+      const base = Cartesian3.fromDegrees(smokeFrom.lon, smokeFrom.lat, smokeFrom.altMslFt * M_PER_FT + 0.6);
+      Transforms.eastNorthUpToFixedFrame(base, undefined, this.enu);
+      while (this.fireAcc >= 1) {
+        this.fireAcc -= 1;
+        const vEnu = Cartesian3.fromElements(1.2 * (this.rand() - 0.5), 1.2 * (this.rand() - 0.5), 2.2 + 2.0 * this.rand(), this.v);
+        const hot = this.rand();
+        const rgb: [number, number, number] = hot > 0.6 ? [1, 0.74, 0.2] : hot > 0.25 ? [1, 0.35, 0.08] : [0.85, 0.14, 0.02];
+        this.spawn(base, Matrix4.multiplyByPointAsVector(this.enu, vEnu, new Cartesian3()), {
+          life: 0.45 + 0.55 * this.rand(),
+          size0: 1.3 + 1.0 * this.rand(),
+          size1: 3.4 + 2.2 * this.rand(),
+          alpha: 0.88,
+          rgb,
+          unlit: true,
+          rise: 2.6,
+        });
+      }
+    }
     if (dt > 0 && this.smokeLeft > 0 && smokeFrom) {
       this.smokeLeft -= dt;
-      this.smokeAcc += dt * 6 * Math.min(1, this.smokeLeft / 8 + 0.2);
+      this.smokeAcc += dt * 8 * Math.min(1, this.smokeLeft / 8 + 0.2);
       const base = Cartesian3.fromDegrees(smokeFrom.lon, smokeFrom.lat, smokeFrom.altMslFt * M_PER_FT + 1);
       Transforms.eastNorthUpToFixedFrame(base, undefined, this.enu);
       while (this.smokeAcc >= 1) {
         this.smokeAcc -= 1;
-        const vEnu = Cartesian3.fromElements(0.6 * (this.rand() - 0.5), 0.6 * (this.rand() - 0.5), 1.5 + this.rand(), this.v);
-        const g = 0.16 + 0.08 * this.rand();
-        this.spawn(base, Matrix4.multiplyByPointAsVector(this.enu, vEnu, new Cartesian3()), { life: 6 + 3 * this.rand(), size0: 1, size1: 7 + 4 * this.rand(), alpha: 0.32, rgb: [g, g, g], rise: 0.6 });
+        const vEnu = Cartesian3.fromElements(1.0 * (this.rand() - 0.5), 1.0 * (this.rand() - 0.5), 2.2 + 1.6 * this.rand(), this.v);
+        const g = 0.1 + 0.08 * this.rand();
+        this.spawn(base, Matrix4.multiplyByPointAsVector(this.enu, vEnu, new Cartesian3()), { life: 8 + 4 * this.rand(), size0: 1.4, size1: 11 + 6 * this.rand(), alpha: 0.52, rgb: [g, g, g], rise: 1.0 });
       }
     }
     for (let i = this.puffs.length - 1; i >= 0; i--) {
@@ -212,15 +293,16 @@ export class CrashEffects {
       const k = p.age / p.life;
       const size = p.size0 + (p.size1 - p.size0) * Math.sqrt(k);
       p.bb.width = p.bb.height = size;
-      this.color.red = p.rgb[0] * this.light;
-      this.color.green = p.rgb[1] * this.light;
-      this.color.blue = p.rgb[2] * this.light;
+      const lit = p.unlit ? 1 : this.light;
+      this.color.red = p.rgb[0] * lit;
+      this.color.green = p.rgb[1] * lit;
+      this.color.blue = p.rgb[2] * lit;
       this.color.alpha = p.alpha * (1 - k) * Math.min(1, p.age * 8);
       p.bb.color = this.color;
     }
   }
 
-  private spawn(pos: Cartesian3, vel: Cartesian3, o: { life: number; size0: number; size1: number; alpha: number; rgb: [number, number, number]; rise: number }): void {
+  private spawn(pos: Cartesian3, vel: Cartesian3, o: { life: number; size0: number; size1: number; alpha: number; rgb: [number, number, number]; rise: number; unlit?: boolean }): void {
     let bb = this.free.pop();
     if (!bb) {
       // reuse the oldest
@@ -249,6 +331,8 @@ export class CrashEffects {
     this.puffs.length = 0;
     this.smokeLeft = 0;
     this.smokeAcc = 0;
+    this.fireLeft = 0;
+    this.fireAcc = 0;
   }
 
   destroy(): void {
