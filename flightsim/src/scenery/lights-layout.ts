@@ -37,6 +37,7 @@ export const COLOR = {
   papiRed: [255, 25, 15, 255],
   beaconGreen: [40, 255, 110, 255],
   beaconWhite: [255, 255, 245, 255],
+  taxiBlue: [55, 145, 255, 255],
   none: [0, 0, 0, 0],
 } as const satisfies Record<string, Rgba>;
 

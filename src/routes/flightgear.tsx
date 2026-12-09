@@ -51,7 +51,7 @@ function WorldSimulator() {
         eyebrow="Fly"
         icon={Globe2}
         title="SkyReady Flight Simulator"
-        description="Fly twenty aircraft — from Cessna trainers, Cirrus SR22 and King Air 350 to a P-51 Mustang, Boeing 747, Airbus A320 and F-16 — with FlightGear's flight physics and FlightGear's 3D aircraft, from any airport in the world, over real terrain, with real weather."
+        description="Fly twenty-four aircraft — from Cessna trainers, Caravan 208 and Citation CJ4 to a Boeing 777, 747, Airbus A320 and F/A-18 Hornet — with FlightGear's flight physics, interactive airport maps, runway and gate starts, over real terrain with real weather."
         actions={
           <a
             href={SIM_URL}

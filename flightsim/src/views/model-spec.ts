@@ -72,6 +72,10 @@ const EXTRA_MODELS: Record<string, { url: string; spanM: number; lengthM: number
   be36: { url: "models/fg/be36.glb", spanM: 10.98, lengthM: 8.98, eye: [0.2, 0.25, 0.38], props: 1, gearNode: true },
   pa34: { url: "models/fg/pa34.glb", spanM: 11.71, lengthM: 8.58, eye: [0.35, 0.32, 0.45], props: 2, gearNode: true },
   be350: { url: "models/fg/be350.glb", spanM: 17.66, lengthM: 14.14, eye: [2.4, 0.42, 0.85], props: 2, gearNode: true },
+  c208: { url: "models/fg/DHC6.glb", spanM: 15.88, lengthM: 12.67, eye: [1.6, 0.35, 0.9], props: 2, gearNode: false },
+  cj4: { url: "models/fg/fokker100.glb", spanM: 15.5, lengthM: 16.3, eye: [5.5, 0.35, 0.9], props: 0, gearNode: true },
+  b777: { url: "models/fg/b738.glb", spanM: 35.8, lengthM: 39.5, eye: [14.0, 0.48, 1.3], props: 0, gearNode: true },
+  fa18: { url: "models/fg/f15.glb", spanM: 13.6, lengthM: 18.3, eye: [4.2, 0, 1.15], props: 0, gearNode: true },
 };
 
 export function visualSpecFor(id: string): VisualSpec {

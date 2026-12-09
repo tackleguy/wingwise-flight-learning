@@ -26,6 +26,7 @@ import { createWeather, type WeatherApi } from "@/weather";
 import { ATTRIBUTION } from "@/world/world";
 import { LandingCard } from "./LandingCard";
 import { CockpitFrame } from "./CockpitFrame";
+import { AirportMap, windComponents } from "./AirportMap";
 
 interface Mods {
   rt: Runtime;
@@ -37,6 +38,7 @@ interface Mods {
 
 const STARTS: { kind: SpawnKind; label: string }[] = [
   { kind: "runway", label: "On the runway" },
+  { kind: "gate", label: "At Gate G1" },
   { kind: "final", label: "Short final" },
   { kind: "air", label: "In the air" },
   { kind: "ramp", label: "Parked, engine off" },
@@ -61,6 +63,7 @@ const KEYS: [string, string][] = [
   ["Mouse drag / wheel", "Look around / zoom"],
   ["P", "Pause"],
   ["R", "Reset to short final"],
+  ["N", "Toggle live airport map"],
   ["M", "Menu (pick another airport)"],
 ];
 const btn = "rounded-md bg-slate-800/85 px-3 py-1.5 text-sm font-medium text-slate-100 hover:bg-slate-700 active:bg-slate-600";
@@ -77,6 +80,7 @@ export function App() {
   const [query, setQuery] = useState(() => new URLSearchParams(location.search).get("apt") ?? "");
   const [results, setResults] = useState<AirportSummary[]>([]);
   const [airport, setAirport] = useState<AirportSummary | null>(null);
+  const [runwayEndId, setRunwayEndId] = useState<string | null>(null);
   const [kind, setKind] = useState<SpawnKind>("runway");
   const [wx, setWx] = useState("real");
   const [time, setTime] = useState(0);
@@ -88,6 +92,8 @@ export function App() {
   const [card, setCard] = useState<InstrumentId | null>(null);
   const [paused, setPaused] = useState(false);
   const [hud, setHud] = useState("");
+  const [showMap, setShowMap] = useState(false);
+  const [livePos, setLivePos] = useState<{ lat: number; lon: number; headingTrue: number; gsKt: number; aglFt: number; windDir: number; windKt: number; airportIdent: string | null } | null>(null);
   /** Aircraft chosen in the menu, and the one actually flying (the panel is rebuilt when it changes). */
   const [aircraftId, setAircraftId] = useState<AircraftId>("c172p");
   const [flownId, setFlownId] = useState<AircraftId>("c172p");
@@ -222,9 +228,19 @@ export function App() {
       const ac = m.rt.sim.aircraft;
       const gear = ac.retractableGear ? ` · gear ${s.gearPosNorm > 0.98 ? "down" : s.gearPosNorm < 0.02 ? "up" : "moving"}` : "";
       setHud(`${ac.shortName} · ${Math.round(s.kcas)} kt · ${Math.round(s.altMslFt)} ft${gear} · view: ${m.views.mode}`);
+      setLivePos({
+        lat: s.lat,
+        lon: s.lon,
+        headingTrue: s.headingTrue,
+        gsKt: s.gsKt,
+        aglFt: s.aglFt,
+        windDir: s.windDirTrue,
+        windKt: s.windKt,
+        airportIdent: m.rt.sim.data.nearestAirport(s.lat, s.lon)?.ident ?? airport?.ident ?? null,
+      });
     }, 300);
     return () => clearInterval(id);
-  }, [flying]);
+  }, [flying, airport]);
 
   useEffect(() => {
     if (!toast) return;
@@ -245,6 +261,7 @@ export function App() {
       if (e.code === "KeyV") m.views.next();
       else if (e.code === "KeyR") reset();
       else if (e.code === "KeyM") setMenu(true);
+      else if (e.code === "KeyN") setShowMap((x) => !x);
       else if (e.code === "KeyH") setHelp((h) => !h);
     };
     window.addEventListener("keydown", onKey);
@@ -266,7 +283,7 @@ export function App() {
         setToast(r.message);
       } else m.weather.applyPreset(wx);
       setStatus("Loading the terrain…");
-      await sim.spawn({ kind, airportIdent: airport.ident });
+      await sim.spawn({ kind, airportIdent: airport.ident, ...(runwayEndId ? { runwayEndId } : {}) });
       const hours = TIMES[time]?.hours;
       if (hours != null) m.sky.setLocalSolarTime(hours);
       m.views.setMode("cockpit");
@@ -331,11 +348,33 @@ export function App() {
             <button className={btn} onClick={() => m.views.next()}>View</button>
             <button className={btn} onClick={() => m.rt.sim.setPaused(!m.rt.sim.paused)}>{paused ? "Resume" : "Pause"}</button>
             <button className={btn} onClick={reset}>Short final</button>
+            <button className={`${btn} ${showMap ? "!bg-sky-600" : ""}`} onClick={() => setShowMap((x) => !x)}>Map</button>
             <button className={`${btn} ${explain ? "!bg-sky-600" : ""}`} onClick={() => setExplain((x) => !x)}>Explain</button>
             <button className={btn} onClick={() => setHelp(true)}>Keys</button>
             <span className="rounded-md bg-slate-900/70 px-2 py-1 text-xs tabular-nums text-slate-200">{hud}</span>
           </div>
           <TestHud training={m.training} />
+          {showMap && !menu && livePos && (() => {
+            const near = livePos.airportIdent ? m.rt.sim.data.getAirport(livePos.airportIdent) : undefined;
+            if (!near) return null;
+            return (
+              <div className="absolute right-2 top-12 z-20 w-64 shadow-2xl">
+                <AirportMap
+                  airport={near}
+                  selectedRunwayEndId={runwayEndId}
+                  windDirTrue={livePos.windDir}
+                  windKt={livePos.windKt}
+                  aircraft={{ lat: livePos.lat, lon: livePos.lon, headingTrue: livePos.headingTrue }}
+                  compact
+                />
+                <div className="mt-1 flex items-center justify-between rounded-lg border border-slate-700 bg-slate-950/90 px-2.5 py-1 font-mono text-[11px] text-slate-200">
+                  <span>HDG {String(Math.round(livePos.headingTrue)).padStart(3, "0")}°</span>
+                  <span>GS {Math.round(livePos.gsKt)} kt</span>
+                  <span>AGL {Math.round(livePos.aglFt)} ft</span>
+                </div>
+              </div>
+            );
+          })()}
           {explain && !card && <div className="absolute left-1/2 top-14 z-20 -translate-x-1/2 rounded-md bg-sky-700/90 px-3 py-1.5 text-sm">Tap any instrument to have it explained.</div>}
           {paused && <div className="absolute left-1/2 top-1/3 z-20 -translate-x-1/2 rounded-lg bg-slate-900/85 px-5 py-3 text-lg font-semibold">Paused — press P to continue</div>}
           {card && <ExplainCard id={card} sim={m.rt.sim} onClose={() => setCard(null)} />}
@@ -352,7 +391,7 @@ export function App() {
               <img src="./favicon.svg" alt="" width={32} height={32} className="shrink-0" />
               SkyReady Flight Simulator
             </h1>
-            <p className="mt-1 text-sm text-slate-300">Fly twenty aircraft — from a Cessna trainer and Cirrus SR22 to a Boeing 747 and F-16 — with FlightGear's flight physics, from any airport in the world. Free, in your browser.</p>
+            <p className="mt-1 text-sm text-slate-300">Fly twenty-four aircraft — from a Cessna trainer and Caravan 208 to a Boeing 777, 747, and F/A-18 Hornet — with FlightGear's flight physics, from any airport in the world. Free, in your browser.</p>
             <p className="mt-3 rounded-md border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">{DISCLAIMER}</p>
 
             {error ? (
@@ -417,7 +456,7 @@ export function App() {
                   <ul className="mt-1 max-h-44 overflow-y-auto rounded-md border border-slate-700 bg-slate-800 text-sm">
                     {results.map((a) => (
                       <li key={a.ident}>
-                        <button className="block w-full px-3 py-1.5 text-left hover:bg-slate-700" onClick={() => { setAirport(a); setQuery(""); }}>
+                        <button className="block w-full px-3 py-1.5 text-left hover:bg-slate-700" onClick={() => { setAirport(a); setRunwayEndId(null); setQuery(""); }}>
                           <b>{a.ident}</b> — {a.name}
                         </button>
                       </li>
@@ -426,8 +465,58 @@ export function App() {
                 )}
                 <p className="mt-1 text-sm text-sky-300">{airport ? `Selected: ${airport.ident} — ${airport.name}` : "No airport selected yet."}</p>
 
+                {airport && m && (() => {
+                  const fullApt = m.rt.sim.data.getAirport(airport.ident);
+                  if (!fullApt || fullApt.runways.length === 0) return null;
+                  const w = m.rt.sim.env.wind[0] ?? { dirTrue: 0, kt: 0 };
+                  const ends = fullApt.runways.flatMap((rw) =>
+                    rw.ends.map((end) => ({ end, lengthFt: rw.lengthFt, surface: rw.surface })),
+                  );
+                  const activeEnd = runwayEndId ?? ends[0]?.end.id ?? null;
+                  return (
+                    <div className="mt-2.5 grid gap-2.5 sm:grid-cols-[1.15fr_1fr]">
+                      <AirportMap
+                        airport={fullApt}
+                        selectedRunwayEndId={activeEnd}
+                        gateSelected={kind === "gate"}
+                        windDirTrue={w.dirTrue}
+                        windKt={w.kt}
+                        onSelectRunway={(id) => {
+                          setRunwayEndId(id);
+                          if (kind === "gate") setKind("runway");
+                        }}
+                        onSelectGate={() => setKind("gate")}
+                      />
+                      <div className="flex max-h-56 flex-col gap-1 overflow-y-auto pr-0.5">
+                        <span className="text-xs font-medium text-slate-300">Runway choice</span>
+                        {ends.map(({ end, lengthFt }) => {
+                          const { headwind, crosswind } = windComponents(w.dirTrue, w.kt, end.headingTrue);
+                          const active = activeEnd === end.id && kind !== "gate";
+                          return (
+                            <button
+                              key={end.id}
+                              type="button"
+                              onClick={() => {
+                                setRunwayEndId(end.id);
+                                if (kind === "gate") setKind("runway");
+                              }}
+                              className={`flex items-center justify-between rounded-md px-2.5 py-1.5 text-left text-xs ${active ? "bg-sky-600 text-white" : "bg-slate-800 text-slate-200 hover:bg-slate-700"}`}
+                            >
+                              <span className="font-mono font-semibold">RWY {end.id}</span>
+                              <span className="text-[11px] opacity-85">
+                                {Math.round(lengthFt).toLocaleString()} ft
+                                {w.kt > 0 ? ` · ${headwind >= 0 ? `HW ${headwind}` : `TW ${-headwind}`} / XW ${Math.abs(crosswind)}` : ""}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 <label className="mt-3 block text-sm font-medium">Start</label>
-                <div className="mt-1 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                <div className="mt-1 grid grid-cols-2 gap-1.5 sm:grid-cols-5">
                   {STARTS.map((s) => (
                     <button key={s.kind} className={`rounded-md px-2 py-2 text-sm ${kind === s.kind ? "bg-sky-600" : "bg-slate-800 hover:bg-slate-700"}`} onClick={() => setKind(s.kind)}>{s.label}</button>
                   ))}

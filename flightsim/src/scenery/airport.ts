@@ -12,11 +12,12 @@ import { axisCoords, axisPoint, makeLocalFrame, runwayAxis, toLocal, type LocalF
 import type { GlContext, Mesh, MeshLayer } from "./gl";
 import { runwayLayout, type RunwayLayout } from "./layout";
 import { createLightsMesh, type LightsShared, type PlacedLight } from "./lights";
-import { LIGHT_TYPE, beaconLight, edgeSpacingM, runwayLights, type LightSpec, type PapiSite } from "./lights-layout";
+import { COLOR, LIGHT_TYPE, beaconLight, edgeSpacingM, runwayLights, type LightSpec, type PapiSite } from "./lights-layout";
 import { buildSurfaceVertices, createSurfaceMesh, type SurfaceShared } from "./runway-surface";
 import type { TextureCache } from "./textures";
 import { createWindsockMesh, type SockSite, type WindsockShared } from "./windsock";
 import { createAirportBuildingsMesh, type AirportBuildingPlacement } from "./airport-buildings";
+import { createAirportGroundMesh, type GroundStrip } from "./airport-ground";
 
 /** Runways shorter / longer than this are treated as data errors and not drawn. */
 const MIN_RUNWAY_M = 60;
@@ -77,6 +78,7 @@ export class AirportScenery {
   private lights: Mesh | null = null;
   private windsock: Mesh | null = null;
   private buildings: Mesh | null = null;
+  private ground: Mesh | null = null;
   private built: BuiltRunway[] = [];
   private lightsQuality: Quality | null = null;
 
@@ -189,6 +191,7 @@ export class AirportScenery {
     if (this.isDisposed()) return;
     this.buildWindsocks();
     this.buildAirportStructures();
+    this.buildAirportGround();
     yield;
     if (!this.isDisposed()) this.state = "ready";
   }
@@ -238,6 +241,24 @@ export class AirportScenery {
       const ground = ctx.elevation.heightM(pos.lat, pos.lon) ?? this.built[0]!.hA;
       toLocal(this.frame, pos.lat, pos.lon, ground + spec.h, xyz);
       placed.push({ x: xyz[0]!, y: xyz[1]!, z: xyz[2]!, dx: 0, dy: 1, dz: 0, type: spec.type, sizeM: spec.sizeM, param: spec.param, intensity: spec.intensity, day: spec.day, colorA: spec.colorA, colorB: spec.colorB });
+    }
+    // Blue taxiway edge lights along the procedural parallel taxiway of the main runway
+    if (this.lighted && this.built.length && quality !== "low") {
+      const main = this.built[this.built.length - 1]!;
+      const hw = main.layout.widthM / 2;
+      const len = main.axis.lengthM;
+      const side = this.clearOfRunways(axisPoint(main.axis, hw + 70, len * 0.5).lat, axisPoint(main.axis, hw + 70, len * 0.5).lon, 25) ? 1 : -1;
+      const twyS = side * (hw + 68);
+      const step = 65;
+      for (let t = len * 0.08; t <= len * 0.92; t += step) {
+        for (const edgeOff of [-10, 10]) {
+          axisPoint(main.axis, twyS + edgeOff, t, p);
+          if (!this.clearOfRunways(p.lat, p.lon, 18)) continue;
+          const h = this.surfaceHeightM(main, p.lat, p.lon, t);
+          toLocal(this.frame, p.lat, p.lon, h + 0.45, xyz);
+          placed.push({ x: xyz[0]!, y: xyz[1]!, z: xyz[2]!, dx: 0, dy: 1, dz: 0, type: LIGHT_TYPE.steady, sizeM: 0.75, param: 0, intensity: 0.65, day: 0, colorA: COLOR.taxiBlue, colorB: COLOR.none });
+        }
+      }
     }
     yield;
     if (this.isDisposed()) return;
@@ -388,6 +409,21 @@ export class AirportScenery {
             style: 0.2,
             rgb: [210, 214, 220],
           });
+          // Articulated jetway rotunda & docking cab
+          const cp = trySite(baseOffset - side * 34, len * 0.48 + gOff, 26);
+          if (cp) {
+            boxes.push({
+              x: cp.x,
+              y: cp.y,
+              z: cp.z + 3.2,
+              angleRad,
+              w: 4.5,
+              d: 4.4,
+              h: 3.8,
+              style: 0.15,
+              rgb: [194, 200, 210],
+            });
+          }
         }
       }
     }
@@ -410,8 +446,82 @@ export class AirportScenery {
       });
     }
 
+    // Fuel farm storage tanks beside the hangars
+    for (let i = 0; i < 2; i++) {
+      const fp = trySite(baseOffset + side * 34, len * 0.22 - i * 18, 40);
+      if (!fp) continue;
+      boxes.push({
+        x: fp.x,
+        y: fp.y,
+        z: fp.z,
+        angleRad,
+        w: 10,
+        d: 10,
+        h: 7.5,
+        style: 0.88,
+        rgb: [232, 236, 240],
+      });
+    }
+
     this.buildings = createAirportBuildingsMesh(this.ctx.context, this.modelMatrix, boxes, this.ctx.surfaceShared.env);
     if (this.buildings) this.ctx.solidLayer.add(this.buildings);
+  }
+
+  /** Mowed grass infield, parallel taxiway, connector taxiways with hold-short bars, gate apron, and access road. */
+  private buildAirportGround(): void {
+    if (!this.built.length) return;
+    const main = this.built[this.built.length - 1]!;
+    const hw = main.layout.widthM / 2;
+    const len = main.axis.lengthM;
+    if (len < 300) return;
+    const angleRad = Math.atan2(main.axis.rightN, main.axis.rightE);
+    const strips: GroundStrip[] = [];
+    const xyz = [0, 0, 0];
+
+    const site = (s: number, t: number, marginM: number) => {
+      const p = axisPoint(main.axis, s, t);
+      if (marginM > 0 && !this.clearOfRunways(p.lat, p.lon, marginM)) return null;
+      const ground = this.surfaceHeightM(main, p.lat, p.lon, t);
+      toLocal(this.frame, p.lat, p.lon, ground, xyz);
+      return { x: xyz[0]!, y: xyz[1]!, z: xyz[2]! };
+    };
+
+    const side = site(hw + 145, len * 0.5, 55) ? 1 : -1;
+    const twyOffset = side * (hw + 68);
+
+    // Mowed grass infield between runway and parallel taxiway
+    const grassPos = site(side * (hw + 34), len * 0.5, 0);
+    if (grassPos) {
+      strips.push({ x: grassPos.x, y: grassPos.y, z: grassPos.z, angleRad, w: 54, d: len * 0.92, kind: 3 });
+    }
+
+    // Parallel taxiway
+    const twyPos = site(twyOffset, len * 0.5, 22);
+    if (twyPos) {
+      strips.push({ x: twyPos.x, y: twyPos.y, z: twyPos.z, angleRad, w: 18, d: len * 0.88, kind: 0 });
+      // 4 connector taxiways with hold-short bars
+      const connSpan = Math.abs(twyOffset) - hw;
+      for (const frac of [0.1, 0.36, 0.64, 0.9]) {
+        const cp = site(side * (hw + connSpan * 0.5), len * frac, 0);
+        if (cp) strips.push({ x: cp.x, y: cp.y, z: cp.z, angleRad, w: connSpan + 4, d: 15, kind: 1 });
+      }
+    }
+
+    // Concrete gate apron between parallel taxiway and terminal
+    const apronPos = site(side * (hw + 112), len * 0.48, 28);
+    if (apronPos) {
+      const apronD = this.airport.size === "large" ? 155 : this.airport.size === "medium" ? 96 : 56;
+      strips.push({ x: apronPos.x, y: apronPos.y, z: apronPos.z, angleRad, w: 54, d: apronD, kind: 2 });
+    }
+
+    // Paved 2-lane access road behind the terminal & hangars
+    const roadPos = site(side * (hw + 188), len * 0.45, 40);
+    if (roadPos) {
+      strips.push({ x: roadPos.x, y: roadPos.y, z: roadPos.z, angleRad, w: 12, d: Math.min(len * 0.9, 950), kind: 4 });
+    }
+
+    this.ground = createAirportGroundMesh(this.ctx.context, this.modelMatrix, strips, this.ctx.surfaceShared.env);
+    if (this.ground) this.ctx.surfaceLayer.add(this.ground);
   }
 
   dispose(): void {
@@ -437,6 +547,11 @@ export class AirportScenery {
       ctx.solidLayer.remove(this.buildings);
       this.buildings.destroy();
       this.buildings = null;
+    }
+    if (this.ground) {
+      ctx.surfaceLayer.remove(this.ground);
+      this.ground.destroy();
+      this.ground = null;
     }
     this.built = [];
     this.runwayCount = this.lightCount = this.windsockCount = 0;

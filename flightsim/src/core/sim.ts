@@ -380,8 +380,11 @@ export class Sim {
     f.flapNorm = flapCommandNorm(ac, c.flapIndex);
     f.gearDown = c.gearDown;
     const pb = c.parkingBrake ? 1 : 0;
-    f.brakeLeft = Math.max(c.brakeLeft, pb);
-    f.brakeRight = Math.max(c.brakeRight, pb);
+    // Wet or snowy runways reduce wheel braking grip while rolling (parking brake stays effective when stopped).
+    const rolling = this.state.onGround && this.state.gsKt > 4;
+    const surfaceGrip = !rolling ? 1 : this.env.precipitation === "snow" ? 0.42 : this.env.precipitation === "rain" ? 0.62 : 1;
+    f.brakeLeft = Math.max(c.brakeLeft * surfaceGrip, pb);
+    f.brakeRight = Math.max(c.brakeRight * surfaceGrip, pb);
     f.magnetos = c.ignition >= 3 ? 3 : (c.ignition as 0 | 1 | 2);
     f.starter = c.ignition === 4;
     f.powerLoss = 0;

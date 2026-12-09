@@ -332,7 +332,7 @@ export interface SimState {
 
 // ---------------------------------------------------------------- spawning
 
-export type SpawnKind = "runway" | "final" | "air" | "ramp";
+export type SpawnKind = "runway" | "gate" | "final" | "air" | "ramp";
 
 export interface SpawnRequest {
   kind: SpawnKind;

@@ -217,6 +217,29 @@ export function planSpawn(req: SpawnRequest, data: WorldData, env: Environment, 
     };
   }
 
+  if (req.kind === "gate") {
+    // Park at Gate G1 on the procedural terminal apron beside the runway midpoint (same ends[0] right-side axis as AirportScenery & AirportMap).
+    const end0 = runway.ends[0];
+    const midRunway = destination(end0.lat, end0.lon, end0.headingTrue, (runway.lengthFt * 0.48) / FT_PER_NM);
+    const apronDistFt = runway.widthFt / 2 + 375;
+    const gatePos = destination(midRunway.lat, midRunway.lon, end0.headingTrue + 90, apronDistFt / FT_PER_NM);
+    return {
+      ...common,
+      lat: gatePos.lat,
+      lon: gatePos.lon,
+      headingTrue: norm360(end0.headingTrue - 90),
+      onGround: true,
+      altFtMsl: null,
+      heightAboveRefFt: null,
+      refLat: gatePos.lat,
+      refLon: gatePos.lon,
+      kias: 0,
+      engineRunning: req.engineRunning ?? true,
+      parkingBrake: true,
+      note: note || "Parked at Gate G1 on the terminal apron. Release parking brake (B) to taxi to the runway.",
+    };
+  }
+
   // ---- lined up on the runway, ready for take-off
   const pos = destination(end.lat, end.lon, end.headingTrue, Math.min(150, runway.lengthFt * 0.05) / FT_PER_NM);
   return {
