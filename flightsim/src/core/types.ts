@@ -332,7 +332,7 @@ export interface SimState {
 
 // ---------------------------------------------------------------- spawning
 
-export type SpawnKind = "runway" | "gate" | "final" | "air" | "ramp";
+export type SpawnKind = "runway" | "gate" | "final" | "air" | "ramp" | "ground";
 
 export interface SpawnRequest {
   kind: SpawnKind;
@@ -346,6 +346,8 @@ export interface SpawnRequest {
   lat?: number;
   lon?: number;
   altFtMsl?: number;
+  /** Airborne height above local terrain; used only without an MSL altitude. */
+  heightAboveGroundFt?: number;
   headingTrue?: number;
   kias?: number;
   /** Start with the engine running (default: true except "ramp"). */

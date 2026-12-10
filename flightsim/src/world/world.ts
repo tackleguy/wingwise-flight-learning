@@ -51,6 +51,7 @@ export const ATTRIBUTION = {
   sentinel: 'Sentinel-2 cloudless – <a href="https://s2maps.eu" target="_blank" rel="noopener">s2maps.eu</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 &amp; 2017)',
   usgs: "USGS The National Map: Orthoimagery",
   nightLights: "NASA GIBS / Earth Observatory city lights",
+  satlas: "AI-enhanced imagery: Satlas © The Allen Institute for Artificial Intelligence — satlas.allen.ai (2023 satellite super-resolution)",
 } as const;
 
 const NED_FRAME = Transforms.localFrameToFixedFrameGenerator("north", "west");
@@ -107,6 +108,7 @@ export class World {
   /** Night-side city lights layer (the sky module may adjust its brightness). */
   readonly nightLayer: ImageryLayer;
   private usgsLayer: ImageryLayer | null = null;
+  private aiLayer: ImageryLayer | null = null;
   private quality: Quality = "medium";
   private readonly time = new JulianDate();
 
@@ -131,6 +133,7 @@ export class World {
       baseLayer: new ImageryLayer(
         new UrlTemplateImageryProvider({
           url: "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg",
+          tilingScheme: new WebMercatorTilingScheme(),
           maximumLevel: 8,
           credit: new Credit(ATTRIBUTION.blueMarble, true),
         }),
@@ -153,6 +156,7 @@ export class World {
     const sentinelLayer = layers.addImageryProvider(
       new UrlTemplateImageryProvider({
         url: "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg",
+        tilingScheme: new WebMercatorTilingScheme(),
         maximumLevel: 14,
         credit: new Credit(ATTRIBUTION.sentinel, true),
       }),
@@ -163,6 +167,7 @@ export class World {
     this.nightLayer = new ImageryLayer(
       new UrlTemplateImageryProvider({
         url: "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_CityLights_2012/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpg",
+        tilingScheme: new WebMercatorTilingScheme(),
         maximumLevel: 8,
         credit: new Credit(ATTRIBUTION.nightLights, true),
       }),
@@ -221,6 +226,32 @@ export class World {
     return this.quality;
   }
 
+  /** Public Satlas super-resolution tiles, with ordinary imagery retained underneath as fallback. */
+  setAiImagery(on: boolean, onUnavailable?: () => void): void {
+    const layers = this.widget.imageryLayers;
+    if (!on && this.aiLayer) { layers.remove(this.aiLayer, true); this.aiLayer = null; }
+    if (!on || this.aiLayer) return;
+    const provider = new UrlTemplateImageryProvider({
+      url: "https://se-tile-api.allen.ai/mosaic/superres/sr2023/tci/{z}/{x}/{y}.webp",
+      tileWidth: 512,
+      tileHeight: 512,
+      tilingScheme: new WebMercatorTilingScheme(),
+      minimumLevel: 0,
+      maximumLevel: 17,
+      credit: new Credit(ATTRIBUTION.satlas, true),
+    });
+    const layer = new ImageryLayer(provider);
+    let failures = 0;
+    provider.errorEvent.addEventListener(() => {
+      if (++failures < 6 || this.aiLayer !== layer || this.widget.isDestroyed()) return;
+      layers.remove(layer, true);
+      this.aiLayer = null;
+      onUnavailable?.();
+    });
+    layers.add(layer, layers.indexOf(this.nightLayer));
+    this.aiLayer = layer;
+  }
+
   /** Sharper public-domain USGS aerial imagery over the United States (other areas keep the global imagery). */
   setHdUsImagery(on: boolean): void {
     const layers = this.widget.imageryLayers;
@@ -228,6 +259,7 @@ export class World {
       this.usgsLayer = new ImageryLayer(
         new UrlTemplateImageryProvider({
           url: "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}",
+          tilingScheme: new WebMercatorTilingScheme(),
           minimumLevel: 9,
           maximumLevel: 16,
           // United States incl. Alaska and Hawaii; tiles outside the coverage simply do not exist.

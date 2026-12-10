@@ -322,6 +322,7 @@ export class Sim {
       for (const m of this.modules) m.onSpawn?.(this, result);
       this.events.emit("spawn", result);
       if (plan.note) this.message(plan.note, "info");
+      if (plan.altFtMsl !== null && altFtMsl > plan.altFtMsl) this.message(`Starting altitude raised to ${Math.round(altFtMsl)} ft MSL for 300 ft terrain clearance.`, "warn");
       return result;
     } finally {
       if (token === this.spawnToken) this.spawning = false;

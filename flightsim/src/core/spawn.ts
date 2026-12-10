@@ -7,6 +7,7 @@ import type { Aircraft } from "@/aircraft/catalog";
 import { AIRCRAFT } from "./defaults";
 import { FT_PER_NM, destination, norm360 } from "./math";
 import type { Environment, SpawnRequest } from "./types";
+import { validateSpawnRequest } from "./spawn-options";
 
 export interface SpawnPlan {
   request: SpawnRequest;
@@ -64,6 +65,7 @@ export function findRunwayEnd(airport: Airport, endId: string): { runway: Runway
 const surfaceWind = (env: Environment) => env.wind[0] ?? { altFtMsl: 0, dirTrue: 0, kt: 0 };
 
 export function planSpawn(req: SpawnRequest, data: WorldData, env: Environment, aircraft?: Aircraft): SpawnPlan {
+  validateSpawnRequest(req);
   // Speeds and flaps for the aircraft being flown (the Cessna 172P values when none is given).
   const cruiseKt = aircraft?.cruiseKt ?? 100;
   const approachKt = aircraft?.v.approach ?? AIRCRAFT.v.approach;
@@ -84,18 +86,21 @@ export function planSpawn(req: SpawnRequest, data: WorldData, env: Environment, 
   };
 
   // ---- explicit position in the air
-  if (req.kind === "air" && req.lat !== undefined && req.lon !== undefined) {
+  if ((req.kind === "air" || req.kind === "ground") && req.lat !== undefined && req.lon !== undefined) {
+    const onGround = req.kind === "ground";
     return {
       ...base,
+      airportIdent: null,
       lat: req.lat,
       lon: req.lon,
       headingTrue: norm360(req.headingTrue ?? 0),
-      onGround: false,
-      altFtMsl: req.altFtMsl ?? null,
-      heightAboveRefFt: req.altFtMsl === undefined ? 3000 : null,
+      onGround,
+      altFtMsl: onGround ? null : req.altFtMsl ?? null,
+      heightAboveRefFt: !onGround && req.altFtMsl === undefined ? req.heightAboveGroundFt ?? 3000 : null,
       refLat: req.lat,
       refLon: req.lon,
-      kias: req.kias ?? cruiseKt,
+      kias: onGround ? 0 : req.kias ?? cruiseKt,
+      parkingBrake: onGround,
       engineRunning: req.engineRunning ?? true,
       fallbackElevFt: 0,
     };
@@ -112,7 +117,7 @@ export function planSpawn(req: SpawnRequest, data: WorldData, env: Environment, 
       headingTrue: norm360(req.headingTrue ?? 0),
       onGround: false,
       altFtMsl: req.altFtMsl ?? null,
-      heightAboveRefFt: req.altFtMsl === undefined ? 3000 : null,
+      heightAboveRefFt: req.altFtMsl === undefined ? req.heightAboveGroundFt ?? 3000 : null,
       refLat: lat,
       refLon: lon,
       kias: req.kias ?? cruiseKt,
@@ -135,7 +140,7 @@ export function planSpawn(req: SpawnRequest, data: WorldData, env: Environment, 
       headingTrue: hdg,
       onGround: false,
       altFtMsl: req.altFtMsl ?? null,
-      heightAboveRefFt: req.altFtMsl === undefined ? 3000 : null,
+      heightAboveRefFt: req.altFtMsl === undefined ? req.heightAboveGroundFt ?? 3000 : null,
       refLat: airport.lat,
       refLon: airport.lon,
       kias: req.kias ?? cruiseKt,
@@ -183,9 +188,9 @@ export function planSpawn(req: SpawnRequest, data: WorldData, env: Environment, 
       lon: start.lon,
       headingTrue: end.headingTrue,
       onGround: false,
-      altFtMsl: null,
+      altFtMsl: req.altFtMsl ?? null,
       // 3° glide path (318 ft per nm) crossing the threshold at about 50 ft.
-      heightAboveRefFt: 50 + nm * 318,
+      heightAboveRefFt: req.altFtMsl === undefined ? req.heightAboveGroundFt ?? 50 + nm * 318 : null,
       refLat: threshold.lat,
       refLon: threshold.lon,
       kias: req.kias ?? approachKt,

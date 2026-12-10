@@ -6,7 +6,10 @@ import { useEffect, useRef, useState } from "react";
 import { AIRCRAFT_LIST, getAircraft, type AircraftId } from "@/aircraft/catalog";
 import { Runtime } from "@/app/runtime";
 import { gradeTouchdown, type LandingRating } from "@/core/landing";
-import type { SpawnKind } from "@/core/types";
+import type { SpawnKind, SpawnRequest } from "@/core/types";
+import { validateSpawnRequest } from "@/core/spawn-options";
+import { planSpawn } from "@/core/spawn";
+import { geoFsFlightLink } from "@/core/geofs-link";
 import type { AirportSummary } from "@/data/world-data";
 import { basicKeyboard } from "@/dev/basic";
 import { createInstruments } from "@/instruments";
@@ -31,6 +34,7 @@ import { FlightReplay } from "@/core/replay";
 import { ReplayControls } from "./ReplayControls";
 import { FlightDeck, SimControl } from "./FlightDeck";
 import { LIVERIES, type LiveryId } from "@/aircraft/liveries";
+import { WorldPlacement } from "./WorldPlacement";
 
 interface Mods {
   rt: Runtime;
@@ -87,6 +91,15 @@ export function App() {
   const [airport, setAirport] = useState<AirportSummary | null>(null);
   const [runwayEndId, setRunwayEndId] = useState<string | null>(null);
   const [kind, setKind] = useState<SpawnKind>("runway");
+  const [locationMode, setLocationMode] = useState<"airport" | "world">("airport");
+  const [latitude, setLatitude] = useState("37.4611");
+  const [longitude, setLongitude] = useState("-122.115");
+  const [startAltitude, setStartAltitude] = useState("");
+  const [altitudeReference, setAltitudeReference] = useState<"agl" | "msl">("agl");
+  const [startSpeed, setStartSpeed] = useState("");
+  const [startHeading, setStartHeading] = useState("");
+  const [spawnError, setSpawnError] = useState("");
+  const [aiImagery, setAiImagery] = useState(true);
   const [wx, setWx] = useState("real");
   const [time, setTime] = useState(0);
   const [toast, setToast] = useState("");
@@ -294,22 +307,62 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey, true);
   });
 
+  const spawnRequest = (): SpawnRequest => {
+    const airborne = kind === "air" || kind === "final";
+    return {
+      kind,
+      ...(locationMode === "world" ? { lat: Number.parseFloat(latitude), lon: Number.parseFloat(longitude) } : airport ? { airportIdent: airport.ident, ...(runwayEndId ? { runwayEndId } : {}) } : {}),
+      ...(airborne && startAltitude.trim() ? altitudeReference === "msl" ? { altFtMsl: Number.parseFloat(startAltitude) } : { heightAboveGroundFt: Number.parseFloat(startAltitude) } : {}),
+      ...(airborne && startSpeed.trim() ? { kias: Number.parseFloat(startSpeed) } : {}),
+      ...(startHeading.trim() && (kind === "air" || kind === "ground") ? { headingTrue: Number.parseFloat(startHeading) } : {}),
+    };
+  };
+
+  const openGeoFs = async () => {
+    const md = mods.current;
+    if (!md || busy || (locationMode === "airport" && !airport)) return;
+    let target: Window | null = null;
+    setSpawnError("");
+    try {
+      const req = spawnRequest();
+      validateSpawnRequest(req);
+      const p = planSpawn(req, md.rt.sim.data, md.rt.sim.env, getAircraft(aircraftId));
+      target = window.open("about:blank", "_blank");
+      if (!target) throw new Error("Allow a new tab to open GeoFS.");
+      target.opener = null;
+      setBusy(true);
+      setStatus("Preparing GeoFS location…");
+      const elevation = md.rt.world.elevation;
+      await elevation.ensure(p.lat, p.lon, 0.5).catch(() => undefined);
+      await elevation.ensure(p.refLat, p.refLon, 0.5).catch(() => undefined);
+      const ground = elevation.groundFt(p.lat, p.lon) ?? p.fallbackElevFt;
+      const refGround = elevation.groundFt(p.refLat, p.refLon) ?? p.fallbackElevFt;
+      const altFtMsl = p.onGround ? ground : Math.max(p.altFtMsl ?? refGround + (p.heightAboveRefFt ?? 3000), ground + 300);
+      target.location.href = geoFsFlightLink({ lat: p.lat, lon: p.lon, altFtMsl, headingTrue: p.headingTrue, kias: p.kias, onGround: p.onGround });
+    } catch (e) { target?.close(); setSpawnError(e instanceof Error ? e.message : String(e)); }
+    finally { setBusy(false); setStatus(""); }
+  };
+
   const fly = async () => {
     const m = mods.current;
-    if (!m || !airport || busy) return;
+    if (!m || (locationMode === "airport" && !airport) || busy) return;
+    setSpawnError("");
+    const req = spawnRequest();
+    try { validateSpawnRequest(req); } catch (e) { setSpawnError(e instanceof Error ? e.message : String(e)); return; }
     setBusy(true);
     try {
       const { sim } = m.rt;
       m.training.clear();
       setResult(null);
       sim.setAircraft(aircraftId);
+      m.rt.world.setAiImagery(aiImagery, () => setToast("AI imagery is unavailable here; using satellite imagery instead."));
       if (wx === "real") {
         setStatus("Getting the real weather…");
-        const r = await m.weather.loadRealWeather(airport.lat, airport.lon, airport.ident);
+        const r = await m.weather.loadRealWeather(req.lat ?? airport?.lat ?? 0, req.lon ?? airport?.lon ?? 0, locationMode === "airport" ? airport?.ident : undefined);
         setToast(r.message);
       } else m.weather.applyPreset(wx);
       setStatus("Loading the terrain…");
-      await sim.spawn({ kind, airportIdent: airport.ident, ...(runwayEndId ? { runwayEndId } : {}) });
+      await sim.spawn(req);
       const hours = TIMES[time]?.hours;
       if (hours != null) m.sky.setLocalSolarTime(hours);
       m.views.setMode("cockpit");
@@ -320,6 +373,7 @@ export function App() {
       setMenu(false);
     } catch (e) {
       console.error(e);
+      setSpawnError("Could not start there: " + String(e));
       setToast("Could not start there: " + String(e));
     } finally {
       setStatus("");
@@ -479,6 +533,17 @@ export function App() {
                     {LIVERIES.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
                   </select>
                 </label>
+                <div className="mt-4 flex gap-2" role="group" aria-label="Departure location">
+                  <SimControl aria-pressed={locationMode === "airport"} onClick={() => { setLocationMode("airport"); if (kind === "ground") setKind("runway"); setSpawnError(""); }}>Airport</SimControl>
+                  <SimControl aria-pressed={locationMode === "world"} onClick={() => { setLocationMode("world"); setKind("air"); setSpawnError(""); }}>Anywhere on Earth</SimControl>
+                </div>
+                {locationMode === "world" ? <>
+                  <WorldPlacement position={{ lat: Number.parseFloat(latitude), lon: Number.parseFloat(longitude) }} onChange={p => { setLatitude(String(p.lat)); setLongitude(String(p.lon)); setSpawnError(""); }} />
+                  <div className="spawn-fields">
+                    <label>Latitude (°)<input aria-label="Latitude" type="number" min={-90} max={90} step="any" value={latitude} onChange={e => setLatitude(e.target.value)} /></label>
+                    <label>Longitude (°)<input aria-label="Longitude" type="number" min={-180} max={180} step="any" value={longitude} onChange={e => setLongitude(e.target.value)} /></label>
+                  </div>
+                </> : <>
                 <label className="mt-4 block text-sm font-medium">Airport</label>
                 <input
                   className="mt-1 w-full rounded-md border border-slate-600 bg-slate-800 px-3 py-2 text-sm outline-none focus:border-sky-400"
@@ -548,13 +613,26 @@ export function App() {
                     </div>
                   );
                 })()}
+                </>}
 
                 <label className="mt-3 block text-sm font-medium">Start</label>
                 <div className="mt-1 grid grid-cols-2 gap-1.5 sm:grid-cols-5">
-                  {STARTS.map((s) => (
+                  {(locationMode === "world" ? [{ kind: "air" as const, label: "In the air" }, { kind: "ground" as const, label: "On the ground" }] : STARTS).map((s) => (
                     <button key={s.kind} className={`rounded-md px-2 py-2 text-sm ${kind === s.kind ? "bg-sky-600" : "bg-slate-800 hover:bg-slate-700"}`} onClick={() => setKind(s.kind)}>{s.label}</button>
                   ))}
                 </div>
+
+                {(kind === "air" || kind === "final") && <div className="spawn-fields">
+                  <label>Starting altitude (ft)<input aria-label="Starting altitude" type="number" min={altitudeReference === "agl" ? 300 : -1500} max={100000} step="any" placeholder={kind === "final" ? "Automatic approach altitude" : "3,000 above ground"} value={startAltitude} onChange={e => setStartAltitude(e.target.value)} /></label>
+                  <label>Altitude reference<select aria-label="Altitude reference" value={altitudeReference} onChange={e => setAltitudeReference(e.target.value === "msl" ? "msl" : "agl")}><option value="agl">Above ground (AGL)</option><option value="msl">Above sea level (MSL)</option></select></label>
+                  <label>Starting airspeed (kt)<input aria-label="Starting airspeed" type="number" min={1} max={2000} step="any" placeholder={String(kind === "final" ? getAircraft(aircraftId).v.approach : getAircraft(aircraftId).cruiseKt)} value={startSpeed} onChange={e => setStartSpeed(e.target.value)} /></label>
+                  {kind === "air" && <label>Heading (° true)<input aria-label="Starting heading" type="number" min={0} max={360} step="any" placeholder="Automatic" value={startHeading} onChange={e => setStartHeading(e.target.value)} /></label>}
+                </div>}
+                {kind === "ground" && <label className="spawn-fields">Heading (° true)<input aria-label="Starting heading" type="number" min={0} max={360} placeholder="0" value={startHeading} onChange={e => setStartHeading(e.target.value)} /></label>}
+                {kind === "ground" && <p className="spawn-warning">Parked on local terrain at 0 kt. Choose clear, level land; buildings remain solid.</p>}
+                {(kind === "air" || kind === "final") && <p className="spawn-warning">Minimum terrain clearance: 300 ft. {startSpeed && Number(startSpeed) < getAircraft(aircraftId).v.s1 ? "Selected speed is below this aircraft’s clean stall speed." : startSpeed && Number(startSpeed) > getAircraft(aircraftId).v.ne ? "Selected speed exceeds this aircraft’s VNE." : ""}</p>}
+                <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={aiImagery} onChange={e => setAiImagery(e.target.checked)} />AI-enhanced satellite imagery · Satlas / Ai2</label>
+                {aiImagery && <p className="spawn-warning">AI-enhanced ground detail can be inaccurate; terrain and collisions use physical data.</p>}
 
                 <div className="mt-3 grid grid-cols-2 gap-3">
                   <div>
@@ -573,11 +651,14 @@ export function App() {
                 </div>
 
                 <div className="mt-4 flex flex-wrap items-center gap-2">
-                  <button className="rounded-md bg-emerald-600 px-5 py-2 font-semibold hover:bg-emerald-500 disabled:opacity-50" disabled={!airport || busy} onClick={() => void fly()}>{busy ? status || "Starting…" : "Fly"}</button>
+                  <SimControl className="px-5" disabled={(locationMode === "airport" && !airport) || busy} onClick={() => void fly()}>{busy ? status || "Starting…" : "Fly"}</SimControl>
+                  <SimControl disabled={busy} onClick={() => void openGeoFs()}>Open location in GeoFS ↗</SimControl>
                   {flying && <button className={btn} onClick={() => setMenu(false)}>Back to flight</button>}
                   <button className={btn} onClick={() => setHelp(true)}>Controls</button>
                   <button className={btn} onClick={() => setCredits(true)}>Credits</button>
                 </div>
+                <p className="spawn-warning">GeoFS opens this location in its Cessna 172 with altitude and speed autopilot targets. Its controls are separate; SkyReady aircraft and replay stay here.</p>
+                {spawnError && <p className="spawn-warning" role="alert">{spawnError}</p>}
                 </>
                 )}
               </>
@@ -649,6 +730,7 @@ export function App() {
                   <li>Aircraft 3D models: FlightGear hangars (FGData and FGAddon), GPL — authors and licences in public/models/fg/CREDITS.md</li>
                   <li>3D globe: CesiumJS (Apache-2.0)</li>
                   <li>{ATTRIBUTION.terrain}</li>
+                  <li>{ATTRIBUTION.satlas}</li>
                   <li dangerouslySetInnerHTML={{ __html: `Imagery: ${ATTRIBUTION.sentinel}; ${ATTRIBUTION.blueMarble}; ${ATTRIBUTION.usgs}; ${ATTRIBUTION.nightLights}` }} />
                   <li>Airports, runways and navaids: OurAirports (public domain)</li>
                   <li>Weather: aviationweather.gov (NOAA), api.weather.gov, Open-Meteo (CC BY 4.0)</li>

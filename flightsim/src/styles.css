@@ -18,6 +18,14 @@
 .sim-control { padding: 6px 10px; min-height: 34px; border-radius: 4px; background: var(--replay-control); color: var(--replay-text); font-size: 13px; }
 .sim-control:hover, .sim-control[aria-pressed="true"] { outline: 1px solid var(--replay-accent); }
 .sim-control:disabled { opacity: 0.45; }
+.world-placement { margin-top: 12px; border: 1px solid var(--replay-border); border-radius: 6px; overflow: hidden; background: var(--replay-surface); }
+.placement-map { height: 250px; width: 100%; }
+.placement-tools { display: flex; gap: 6px; padding: 8px; flex-wrap: wrap; }
+.world-placement output { display: block; padding: 0 10px 10px; color: var(--replay-accent); font-size: 12px; font-variant-numeric: tabular-nums; }
+.spawn-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.spawn-fields label { font-size: 13px; font-weight: 500; }
+.spawn-fields input, .spawn-fields select { display: block; width: 100%; min-width: 0; margin-top: 4px; padding: 8px; border: 1px solid var(--replay-border); border-radius: 4px; background: var(--replay-control); color: var(--replay-text); }
+.spawn-warning { margin-top: 10px; font-size: 13px; color: var(--replay-accent); }
 .landing-replay { position: absolute; z-index: 30; right: 16px; top: 270px; }
 .flight-deck { position: absolute; z-index: 15; bottom: 0; left: 0; right: 0; display: grid; grid-template-columns: minmax(220px, 1fr) minmax(260px, 1fr); max-height: 35vh; overflow: auto; border-top: 2px solid var(--replay-border); background: var(--replay-surface); color: var(--replay-text); padding: 8px 12px; gap: 12px; }
 .deck-pfd { max-width: 500px; width: 100%; margin: auto; }
