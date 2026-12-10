@@ -1,5 +1,21 @@
 @import "tailwindcss";
 
+:root {
+  --replay-surface: #0c1424;
+  --replay-control: #233347;
+  --replay-text: #eef4fa;
+  --replay-border: #486178;
+  --replay-accent: #52d9ba;
+  --replay-shadow: 0 8px 32px #0008;
+}
+.replay-controls { position: absolute; z-index: 45; bottom: 16px; left: 50%; transform: translateX(-50%); width: min(540px, calc(100% - 24px)); padding: 14px; border: 1px solid var(--replay-border); border-radius: 8px; background: var(--replay-surface); color: var(--replay-text); box-shadow: var(--replay-shadow); }
+.replay-controls header, .replay-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.replay-controls header strong { color: var(--replay-accent); font-size: 12px; }
+.replay-controls header span { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 12px; }
+.replay-controls button, .replay-controls select { background: var(--replay-control); color: var(--replay-text); border-radius: 4px; min-height: 36px; padding: 6px 10px; }
+.replay-controls button:hover { outline: 1px solid var(--replay-accent); }
+.replay-controls input { width: 100%; margin: 12px 0; accent-color: var(--replay-accent); }
+
 html,
 body,
 #root {

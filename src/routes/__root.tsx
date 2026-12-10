@@ -6,13 +6,13 @@ import {
   useRouter,
   HeadContent,
   Scripts,
+  redirect,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { AppShell } from "@/components/app/AppShell";
 import { LogoMark } from "@/components/brand/Logo";
 import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -111,17 +111,20 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  beforeLoad: ({ location }) => {
+    if (location.pathname !== "/" && location.pathname !== "/flightgear") throw redirect({ to: "/", replace: true });
+  },
   head: () => ({
     // Site-wide defaults. Each content route, / included, must still set its own head(). Never add
     // og:image or twitter:image here: every page without its own would inherit the root's preview image.
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { title: "SkyReady — Flight Simulator & Pilot Training Platform" },
+      { title: "SkyReady — World Flight Simulator" },
       {
         name: "description",
         content:
-          "Get sky-ready before you leave the ground: flight simulator, avionics lab, AI ATC practice, ground school, practice exams and mock checkrides in one training platform.",
+          "Fly worldwide with realistic aircraft, airport maps and replay for landings and flight moments.",
       },
       { name: "theme-color", content: "#0c1424" },
       { name: "application-name", content: "SkyReady" },
@@ -187,10 +190,7 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AppShell>
-        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-        <Outlet />
-      </AppShell>
+      <Outlet />
       <Toaster theme="dark" position="bottom-right" />
     </QueryClientProvider>
   );

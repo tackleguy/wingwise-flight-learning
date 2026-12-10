@@ -29,3 +29,5 @@ use the editor.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
 - Pilot account data (ratings, endorsements, hours, focus areas) lives in the Cloud profiles table, read via useAccount() in src/lib/account.ts; local store keeps per-device training progress. Why: accounts sync across devices without rewriting the local progress engine.
+- Render the standalone world simulator full-screen through a shared iframe on the home page and legacy world-simulator alias; redirect retired product pages home. Why: only one simulator experience remains accessible.
+- Register session replay after crash updates and before camera views; pause the flight model, replay bounded state snapshots, and restore live state and controls on exit. Why: reviewing a flight must not alter the flight model or emit duplicate scoring events.
