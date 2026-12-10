@@ -29,7 +29,7 @@ describe("flight replay", () => {
     const { sim, replay } = await recorded();
     let touchdowns = 0;
     sim.events.on("touchdown", () => touchdowns++);
-    sim.events.emit("touchdown", { timeSec: 4, lat: sim.state.lat, lon: sim.state.lon, vsFpm: -100, kcas: 60, roll: 0, pitch: 3, bounced: false });
+    sim.events.emit("touchdown", { lat: sim.state.lat, lon: sim.state.lon, vsFpm: -100, kcas: 60, rollDeg: 0, pitchDeg: 3, driftDeg: 0, headingTrue: sim.state.headingTrue, gLoad: 1.2 });
     const landing = replay.status.moments.find(m => m.label === "Landing");
     expect(landing).toBeDefined();
     replay.open(landing?.at);
