@@ -1,4 +1,5 @@
 import type { LandingRating } from "@/core/landing";
+import { SimControl } from "./FlightDeck";
 
 const GRADE_COLORS: Record<LandingRating["grade"], string> = {
   S: "bg-emerald-500/25 text-emerald-300 border-emerald-400/50",
@@ -8,7 +9,7 @@ const GRADE_COLORS: Record<LandingRating["grade"], string> = {
   D: "bg-rose-500/25 text-rose-300 border-rose-400/50",
 };
 
-export function LandingCard({ rating, onClose }: { rating: LandingRating; onClose: () => void }) {
+export function LandingCard({ rating, onClose, onReplay }: { rating: LandingRating; onClose: () => void; onReplay?: () => void }) {
   const needlePct =
     rating.centerlineFt !== null
       ? 50 + Math.max(-46, Math.min(46, (rating.centerlineFt / 40) * 46))
@@ -95,6 +96,7 @@ export function LandingCard({ rating, onClose }: { rating: LandingRating; onClos
           </div>
         </div>
       )}
+      {onReplay && <SimControl className="mt-3 w-full" onClick={onReplay}>Replay landing</SimControl>}
     </div>
   );
 }

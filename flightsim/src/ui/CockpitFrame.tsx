@@ -4,7 +4,7 @@ import type { ViewsModule } from "@/views";
 
 function styleFor(id: string): "fighter" | "airliner" | "ga" {
   if (id === "f16" || id === "f15" || id === "fa18" || id === "t6texan2" || id === "p51d") return "fighter";
-  if (id === "A320" || id === "b738" || id === "b777" || id === "B747" || id === "cj4" || id === "fokker100" || id === "B17") return "airliner";
+  if (id === "a319" || id === "b737700" || id === "A320" || id === "b738" || id === "b777" || id === "B747" || id === "cj4" || id === "fokker100" || id === "B17") return "airliner";
   return "ga";
 }
 

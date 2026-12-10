@@ -27,6 +27,10 @@ import { ATTRIBUTION } from "@/world/world";
 import { LandingCard } from "./LandingCard";
 import { CockpitFrame } from "./CockpitFrame";
 import { AirportMap, windComponents } from "./AirportMap";
+import { FlightReplay } from "@/core/replay";
+import { ReplayControls } from "./ReplayControls";
+import { FlightDeck, SimControl } from "./FlightDeck";
+import { LIVERIES, type LiveryId } from "@/aircraft/liveries";
 
 interface Mods {
   rt: Runtime;
@@ -34,6 +38,7 @@ interface Mods {
   sky: Sky;
   views: ViewsModule;
   training: TrainingModule;
+  replay: FlightReplay;
 }
 
 const STARTS: { kind: SpawnKind; label: string }[] = [
@@ -93,6 +98,10 @@ export function App() {
   const [paused, setPaused] = useState(false);
   const [hud, setHud] = useState("");
   const [showMap, setShowMap] = useState(false);
+  const [replaying, setReplaying] = useState(false);
+  const viewBeforeReplay = useRef<ViewsModule["mode"] | null>(null);
+  const [digitalPanel, setDigitalPanel] = useState(true);
+  const [livery, setLivery] = useState<LiveryId>("original");
   const [livePos, setLivePos] = useState<{ lat: number; lon: number; headingTrue: number; gsKt: number; aglFt: number; windDir: number; windKt: number; airportIdent: string | null } | null>(null);
   /** Aircraft chosen in the menu, and the one actually flying (the panel is rebuilt when it changes). */
   const [aircraftId, setAircraftId] = useState<AircraftId>("c172p");
@@ -110,7 +119,9 @@ export function App() {
     const offs: (() => void)[] = [];
     (async () => {
       try {
-        const rt = await Runtime.create({ container: worldEl.current!, onProgress: (m) => !dead && setStatus(m) });
+        const container = worldEl.current;
+        if (!container) return;
+        const rt = await Runtime.create({ container, onProgress: (m) => !dead && setStatus(m) });
         created = rt;
         if (dead) return rt.destroy();
         const { sim, world } = rt;
@@ -120,6 +131,7 @@ export function App() {
         sim.use(createScenery(world));
         // Crash physics (src/crash): after a crash the aircraft tumbles, slides and breaks up; before the views, which draw it.
         sim.use(createCrash(world));
+        const replay = sim.use(new FlightReplay(sim));
         const views = sim.use(createViews(world));
         sim.use(basicKeyboard());
         // Electrical system (battery, alternator, buses) and what injected failures do (see src/systems/failures.ts).
@@ -157,7 +169,7 @@ export function App() {
             const timer = setTimeout(once, 12000);
           }),
         );
-        offs.push(views.attach(worldEl.current!));
+        offs.push(views.attach(container));
         offs.push(sim.events.on("message", (m) => setToast(m.text)));
         offs.push(sim.events.on("pause", (p) => setPaused(p.paused)));
         offs.push(
@@ -168,7 +180,7 @@ export function App() {
             setLanding(r);
           }),
         );
-        offs.push(sim.events.on("spawn", () => setLanding(null)));
+        offs.push(sim.events.on("spawn", () => { setLanding(null); setReplaying(false); }));
         offs.push(sim.events.on("crash", (c) => setToast(`Crash: ${c.reason}`)));
         offs.push(
           sim.events.on("crashSettled", (e) => {
@@ -177,8 +189,8 @@ export function App() {
           }),
         );
         offs.push(sim.events.on("stall", () => setToast("STALL — lower the nose, add full power, level the wings.")));
-        mods.current = { rt, weather, sky, views, training };
-        (window as unknown as { skyready: unknown }).skyready = { rt, sim, world, weather, sky, views };
+        mods.current = { rt, weather, sky, views, training, replay };
+        (window as unknown as { skyready: unknown }).skyready = { rt, sim, world, weather, sky, views, replay };
         const apt = sim.data.getAirport(new URLSearchParams(location.search).get("apt") ?? "KPAO");
         if (apt) setAirport(apt);
         // ?aircraft=<id> picks an aircraft from a link; otherwise the one flown last time
@@ -250,13 +262,27 @@ export function App() {
 
   const reset = () => {
     const m = mods.current;
+    if (m?.replay.active) return;
     if (m && flying) void m.rt.sim.resetToShortFinal().catch((e) => setToast(String(e)));
   };
+
+  const openReplay = (moment?: number) => {
+    const m = mods.current;
+    if (!m) return;
+    if (!m.replay.active) viewBeforeReplay.current = m.views.mode;
+    if (!m.replay.open(moment)) { setToast("Record a few seconds of flight first."); return; }
+    m.views.setMode("chase");
+    setLanding(null);
+    setReplaying(true);
+  };
+  const closeReplay = () => { const m = mods.current; m?.replay.close(); if (m && viewBeforeReplay.current) m.views.setMode(viewBeforeReplay.current); viewBeforeReplay.current = null; setReplaying(false); };
 
   // ---- extra keys
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const m = mods.current;
+      if ((e.target as HTMLElement)?.closest?.("input, select, textarea")) return;
+      if (m?.replay.active && !["KeyV", "KeyN"].includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); if (e.code === "Escape") closeReplay(); return; }
       if (!m || !flying || menu || e.repeat || (e.target as HTMLElement)?.tagName === "INPUT") return;
       if (e.code === "KeyV") m.views.next();
       else if (e.code === "KeyR") reset();
@@ -264,8 +290,8 @@ export function App() {
       else if (e.code === "KeyN") setShowMap((x) => !x);
       else if (e.code === "KeyH") setHelp((h) => !h);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   });
 
   const fly = async () => {
@@ -341,13 +367,16 @@ export function App() {
 
       {flying && m && (
         <>
-          <CockpitFrame key={`frame-${flownId}`} sim={m.rt.sim} views={m.views} />
-          <CockpitPanel key={flownId} sim={m.rt.sim} explainMode={explain} onExplain={setCard} onCoverage={(f) => m.views.setCockpitHorizonFraction(f > 0 ? Math.max(0.2, (1 - f) * 0.62) : 0.5)} />
+          {!replaying && <CockpitFrame key={`frame-${flownId}`} sim={m.rt.sim} views={m.views} />}
+          {!replaying && (digitalPanel ? <FlightDeck sim={m.rt.sim} readOnly={false} /> : <CockpitPanel key={flownId} sim={m.rt.sim} explainMode={explain} onExplain={setCard} onCoverage={(f) => m.views.setCockpitHorizonFraction(f > 0 ? Math.max(0.2, (1 - f) * 0.62) : 0.5)} />)}
           <div className="absolute left-2 top-2 z-20 flex flex-wrap items-center gap-1.5">
-            <button className={btn} onClick={() => setMenu(true)}>Menu</button>
+            <button className={btn} disabled={replaying} onClick={() => setMenu(true)}>Menu</button>
             <button className={btn} onClick={() => m.views.next()}>View</button>
-            <button className={btn} onClick={() => m.rt.sim.setPaused(!m.rt.sim.paused)}>{paused ? "Resume" : "Pause"}</button>
-            <button className={btn} onClick={reset}>Short final</button>
+            <button className={btn} disabled={replaying} onClick={() => m.rt.sim.setPaused(!m.rt.sim.paused)}>{paused ? "Resume" : "Pause"}</button>
+            <button className={btn} disabled={replaying} onClick={reset}>Short final</button>
+            <SimControl disabled={replaying} onClick={() => openReplay()}>Replay</SimControl>
+            <SimControl disabled={replaying} onClick={() => { m.replay.mark(); setToast("Flight moment marked for replay."); }}>Mark moment</SimControl>
+            <SimControl onClick={() => setDigitalPanel(x => !x)}>{digitalPanel ? "Classic panel" : "Digital panel"}</SimControl>
             <button className={`${btn} ${showMap ? "!bg-sky-600" : ""}`} onClick={() => setShowMap((x) => !x)}>Map</button>
             <button className={`${btn} ${explain ? "!bg-sky-600" : ""}`} onClick={() => setExplain((x) => !x)}>Explain</button>
             <button className={btn} onClick={() => setHelp(true)}>Keys</button>
@@ -376,9 +405,10 @@ export function App() {
             );
           })()}
           {explain && !card && <div className="absolute left-1/2 top-14 z-20 -translate-x-1/2 rounded-md bg-sky-700/90 px-3 py-1.5 text-sm">Tap any instrument to have it explained.</div>}
-          {paused && <div className="absolute left-1/2 top-1/3 z-20 -translate-x-1/2 rounded-lg bg-slate-900/85 px-5 py-3 text-lg font-semibold">Paused — press P to continue</div>}
+          {paused && !replaying && <div className="absolute left-1/2 top-1/3 z-20 -translate-x-1/2 rounded-lg bg-slate-900/85 px-5 py-3 text-lg font-semibold">Paused — press P to continue</div>}
           {card && <ExplainCard id={card} sim={m.rt.sim} onClose={() => setCard(null)} />}
-          {landing && !menu && <LandingCard rating={landing} onClose={() => setLanding(null)} />}
+          {landing && !menu && <LandingCard rating={landing} onClose={() => setLanding(null)} onReplay={() => openReplay(m.replay.status.moments.filter(x => x.label === "Landing").at(-1)?.at)} />}
+          {replaying && <ReplayControls replay={m.replay} onClose={closeReplay} />}
         </>
       )}
 
@@ -391,7 +421,6 @@ export function App() {
               <img src="./favicon.svg" alt="" width={32} height={32} className="shrink-0" />
               SkyReady Flight Simulator
             </h1>
-            <p className="mt-1 text-sm text-slate-300">Fly twenty-four aircraft — from a Cessna trainer and Caravan 208 to a Boeing 777, 747, and F/A-18 Hornet — with FlightGear's flight physics, from any airport in the world. Free, in your browser.</p>
             <p className="mt-3 rounded-md border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">{DISCLAIMER}</p>
 
             {error ? (
@@ -445,6 +474,11 @@ export function App() {
                   );
                 })()}
 
+                <label className="mt-3 block text-sm font-medium">Livery
+                  <select aria-label="Livery" className="mt-1 w-full rounded-md border border-slate-600 bg-slate-800 px-3 py-2 text-sm" value={livery} onChange={e => { const chosen = LIVERIES.find(x => x.id === e.target.value); if (chosen) { setLivery(chosen.id); m.rt.sim.liveryId = chosen.id; } }}>
+                    {LIVERIES.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+                  </select>
+                </label>
                 <label className="mt-4 block text-sm font-medium">Airport</label>
                 <input
                   className="mt-1 w-full rounded-md border border-slate-600 bg-slate-800 px-3 py-2 text-sm outline-none focus:border-sky-400"

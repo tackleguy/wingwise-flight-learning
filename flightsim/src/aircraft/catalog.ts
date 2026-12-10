@@ -17,7 +17,7 @@
 import { AIRCRAFT } from "@/core/defaults";
 import type { AircraftSpec } from "@/core/types";
 
-export type AircraftId = "c172p" | "c182" | "pa28" | "da40" | "sr22" | "be36" | "J3Cub" | "c310" | "pa34" | "be350" | "c208" | "DHC6" | "cj4" | "p51d" | "A320" | "f16" | "t6texan2" | "b738" | "b777" | "B747" | "B17" | "f15" | "fa18" | "fokker100";
+export type AircraftId = "m20m" | "c172n" | "c182cargo" | "a319" | "b737700" | "c172p" | "c182" | "pa28" | "da40" | "sr22" | "be36" | "J3Cub" | "c310" | "pa34" | "be350" | "c208" | "DHC6" | "cj4" | "p51d" | "A320" | "f16" | "t6texan2" | "b738" | "b777" | "B747" | "B17" | "f15" | "fa18" | "fokker100";
 export type EngineKind = "piston" | "turboprop" | "jet";
 /** What part of the airframe a non-wheel contact point is (decides the crash message). */
 export type StrikePart = "wing" | "nose" | "tail" | "engine" | "body" | "propeller";
@@ -109,7 +109,7 @@ const C172P: Aircraft = {
   realism: "Tuned and checked against the Cessna 172P handbook by this project.",
 };
 
-export const AIRCRAFT_LIST: readonly Aircraft[] = [
+const BASE_AIRCRAFT: readonly Aircraft[] = [
   C172P,
   {
     id: "c182",
@@ -833,6 +833,15 @@ export const AIRCRAFT_LIST: readonly Aircraft[] = [
 ];
 
 export const DEFAULT_AIRCRAFT_ID: AircraftId = "c172p";
+
+const base = (id: AircraftId) => BASE_AIRCRAFT.find(a => a.id === id) ?? C172P;
+export const AIRCRAFT_LIST: readonly Aircraft[] = [...BASE_AIRCRAFT,
+  { ...base("be36"), id: "m20m", name: "Mooney M20M Bravo", shortName: "Mooney Bravo", category: "Complex tourer", blurb: "A sleek low-wing retractable-gear aircraft for cross-country touring.", realism: "Actual FlightGear Mooney M20M exterior, with representative Cessna 182 flight dynamics rather than a calibrated Mooney flight model." },
+  { ...C172P, id: "c172n", name: "Cessna 172N Skyhawk", shortName: "Skyhawk 172N", category: "Trainer variant", blurb: "A classic Skyhawk variant for pattern practice and relaxed touring.", realism: "Representative 172P exterior and flight model; not a separate 172N simulation." },
+  { ...base("c182"), id: "c182cargo", name: "Cessna 182 Cargo", shortName: "Skylane Cargo", category: "Utility variant", blurb: "The Skylane in a cargo configuration for airport-to-airport utility flights.", realism: "Uses the same Cessna 182 model and dynamics; set payload before flight to change its loading." },
+  { ...base("A320"), id: "a319", name: "Airbus A319", shortName: "Airbus A319", category: "Airliner variant", blurb: "A compact Airbus-family choice for regional routes.", realism: "Representative A320 exterior and JSBSim dynamics; not an exact A319 airframe or fly-by-wire simulation." },
+  { ...base("b738"), id: "b737700", name: "Boeing 737-700", shortName: "Boeing 737-700", category: "Airliner variant", blurb: "A 737-family choice for short-haul airport flying.", realism: "Representative 737-800 exterior and existing 737 flight model; not a separate 737-700 simulation." },
+];
 
 /** The aircraft with this id (the Cessna 172P for anything unknown). */
 export function getAircraft(id: string | undefined | null): Aircraft {

@@ -64,6 +64,7 @@ export function basicChaseCamera(world: World, distanceM = 22, heightM = 5): Sim
 export function basicKeyboard(): SimModule {
   const down = new Set<string>();
   const onDown = (e: KeyboardEvent) => {
+    if (e.target instanceof HTMLElement && e.target.closest("input, select, textarea, [contenteditable=true]")) return;
     down.add(e.code);
     if (e.code.startsWith("Arrow") || e.code === "Space") e.preventDefault();
   };
@@ -77,6 +78,8 @@ export function basicKeyboard(): SimModule {
   return {
     name: "basic-keyboard",
     frame(sim: Sim, dt: number) {
+      if (sim.module<import("@/core/replay").FlightReplay>("replay")?.active) { down.clear(); flapLatch = gearLatch = brakeLatch = pauseLatch = false; return; }
+      if (sim.paused) { if (down.has("KeyP") && !pauseLatch) { sim.setPaused(false); pauseLatch = true; } else if (!down.has("KeyP")) pauseLatch = false; return; }
       const c = sim.controls;
       const axis = (neg: string[], pos: string[], cur: number, rate = 2.5) => {
         const target = (pos.some((k) => down.has(k)) ? 1 : 0) - (neg.some((k) => down.has(k)) ? 1 : 0);

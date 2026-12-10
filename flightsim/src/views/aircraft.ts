@@ -13,6 +13,7 @@ import {
   Cartesian2,
   Cartesian3,
   Cartesian4,
+  Cartographic,
   Color,
   ComponentDatatype,
   CustomShader,
@@ -44,10 +45,26 @@ import type { CrashModule } from "@/crash";
 import { approach, gearShiftM, type RenderPose } from "./math";
 import { visualSpecFor, type LightKey, type VisualSpec } from "./model-spec";
 import { TRAINER_META } from "./trainer-meta";
+import { getLivery } from "@/aircraft/liveries";
+import { wheelBodyCorrection } from "./wheel-contact";
+
+const PAINT = /* glsl */ `
+void applyLivery(FragmentInput fsInput, inout czm_modelMaterial material) {
+  if (u_paintStyle < 0.5) return;
+  vec3 p = fsInput.attributes.positionMC;
+  float brightness = dot(material.diffuse, vec3(0.3333));
+  float mask = smoothstep(0.25, 0.62, brightness) * smoothstep(0.85, 0.98, material.alpha);
+  float stripe = 1.0 - smoothstep(0.24, 0.45, abs(p.y + p.z * 0.035));
+  float tail = smoothstep(1.0, 2.5, p.y) * (1.0 - smoothstep(-3.0, 0.0, p.z));
+  float pattern = u_paintStyle < 1.5 ? max(stripe, tail) : u_paintStyle < 2.5 ? max(stripe * 0.85, tail) : 0.5 + 0.5 * sin(p.z * 1.3 + sin(p.x * 2.0));
+  material.diffuse = mix(material.diffuse, u_paintColor, mask * pattern * 0.92);
+}
+`;
 
 /** What the shader does with each kind of surface (kinds are whole numbers added to texture U by the build script). */
-const SHADER = /* glsl */ `
+const SHADER = PAINT + /* glsl */ `
 void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
+  applyLivery(fsInput, material);
   vec2 uv = fsInput.attributes.texCoord_0;
   float kind = floor(uv.x + 0.0005);
   vec3 n = normalize(fsInput.attributes.normalEC);
@@ -110,8 +127,9 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
  * shader above (sky and ground light, sky reflections, the aircraft's own lights on the airframe),
  * applied to every surface — these models have no surface-kind codes in their texture coordinates.
  */
-const FG_SHADER = /* glsl */ `
+const FG_SHADER = PAINT + /* glsl */ `
 void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
+  applyLivery(fsInput, material);
   vec3 n = normalize(fsInput.attributes.normalEC);
   vec3 v = -normalize(fsInput.attributes.positionEC);
   if (dot(n, v) < 0.0) n = -n; // two-sided surfaces seen from behind
@@ -348,6 +366,8 @@ export class AircraftVisual {
   constructor(private readonly world: World) {
     const v3 = (x: number, y: number, z: number) => ({ type: UniformType.VEC3, value: new Cartesian3(x, y, z) });
     const uniforms = () => ({
+        u_paintColor: v3(1, 1, 1),
+        u_paintStyle: { type: UniformType.FLOAT, value: 0 },
         u_upWC: v3(0, 0, 1),
         u_skyAmb: v3(0.4, 0.45, 0.55),
         u_groundAmb: v3(0.2, 0.19, 0.17),
@@ -526,7 +546,8 @@ export class AircraftVisual {
    * from the crash module), hide the ones that are gone; put everything back after a new start.
    */
   private applyCrash(sim: Sim): void {
-    const parts = sim.module<CrashModule>("crash")?.parts ?? null;
+    const replay = sim.module<import("@/core/replay").FlightReplay>("replay");
+    const parts = replay?.active ? replay.parts : sim.module<CrashModule>("crash")?.parts ?? null;
     if (!parts) {
       if (this.crashTouched.size) {
         for (const node of this.crashTouched) {
@@ -569,7 +590,18 @@ export class AircraftVisual {
     const s = sim.state;
     const world = this.world;
     this.frameNo++;
-    aircraftMatrix(pose.lat, pose.lon, pose.altMslFt, pose.headingTrue, pose.pitch, pose.roll, this.bodyMatrix);
+    const originFt = this.spec.tyreOrigin ? -sim.aircraft.cgHeightFt : 0;
+    aircraftMatrix(pose.lat, pose.lon, pose.altMslFt + originFt, pose.headingTrue, pose.pitch, pose.roll, this.bodyMatrix);
+    if (!s.crash && s.gearPosNorm > 0.95 && (s.onGround || s.aglFt < 5)) {
+      const clearances = this.spec.wheels.map(wheel => {
+        const point = Matrix4.multiplyByPoint(this.bodyMatrix, Cartesian3.fromElements(...wheel), new Cartesian3());
+        const geo = Cartographic.fromCartesian(point);
+        const ground = world.elevation.groundFt(geo.latitude * R2D, geo.longitude * R2D) ?? s.groundElevFt;
+        return geo.height - ground * M_PER_FT;
+      });
+      const lift = wheelBodyCorrection(clearances, s.onGround, s.aglFt, true);
+      aircraftMatrix(pose.lat, pose.lon, pose.altMslFt + originFt + lift * FT_PER_M, pose.headingTrue, pose.pitch, pose.roll, this.bodyMatrix);
+    }
     const dtSim = clamp(s.time - this.lastSimTime, 0, 0.5);
     this.lastSimTime = s.time;
     if (!sim.paused) this.clock += Math.min(dtReal, 0.25);
@@ -619,6 +651,9 @@ export class AircraftVisual {
       if (world.scene.light instanceof SunLight) model.lightColor = this.lightColor;
       Cartesian3.normalize(Matrix4.getTranslation(this.bodyMatrix, this.v3), this.uUp);
       const sh = this.shader;
+      const paint = getLivery(sim.liveryId);
+      sh.setUniform("u_paintColor", Cartesian3.fromElements(paint.color[0], paint.color[1], paint.color[2]));
+      sh.setUniform("u_paintStyle", paint.style);
       sh.setUniform("u_upWC", this.uUp);
       sh.setUniform("u_skyAmb", this.uSky);
       sh.setUniform("u_groundAmb", this.uGround);

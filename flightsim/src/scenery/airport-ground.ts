@@ -114,7 +114,15 @@ void main() {
     vec3 g1 = vec3(0.24, 0.40, 0.18);
     vec3 g2 = vec3(0.29, 0.46, 0.21);
     col = mix(g1, g2, stripe * 0.65 + patchN * 0.35) + grain * 0.7;
-    alpha *= 0.86;
+    // Fine cut blades and dry patches fade out before they can shimmer in the distance.
+    float close = 1.0 - smoothstep(70.0, 420.0, v_dist);
+    vec2 bladeCell = floor(v_uv * 14.0);
+    vec2 bladeUv = fract(v_uv * 14.0);
+    float blade = (1.0 - smoothstep(0.05, 0.20, abs(bladeUv.x - 0.5))) * smoothstep(0.08, 0.45, bladeUv.y);
+    col += (hash2(bladeCell) - 0.45) * blade * close * 0.12;
+    float dry = smoothstep(0.86, 0.99, hash2(floor(v_uv * 0.06)));
+    col = mix(col, vec3(0.42, 0.42, 0.22), dry * 0.35);
+    alpha *= 0.96;
   } else {
     // Paved 2-lane access road: dark asphalt + dashed yellow center + solid white edges
     col = vec3(0.17, 0.18, 0.19) + grain;
@@ -198,5 +206,37 @@ export function createAirportGroundMesh(
     localCenter: new Cartesian3(0, 0, 0),
     radius: radius + 200,
     mode: "decal",
+  });
+}
+
+/** Close-range crossed grass tufts, kept in one small draw call per airport. */
+export function createGrassTuftsMesh(context: GlContext, modelMatrix: Matrix4, strips: GroundStrip[], env: Cartesian4): Mesh | null {
+  const grass = strips.filter(s => s.kind === 3);
+  if (!grass.length) return null;
+  const vertices: number[] = [], indices: number[] = [];
+  let seed = 731;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  let radius = 150;
+  for (const s of grass) {
+    const count = Math.min(600, Math.round(s.w * s.d / 24));
+    for (let i = 0; i < count; i++) {
+      const u = (rand() - 0.5) * Math.max(0, s.w - 4), v = (rand() - 0.5) * Math.max(0, s.d - 4);
+      const ca = Math.cos(s.angleRad), sa = Math.sin(s.angleRad);
+      const x = s.x + u * ca - v * sa, y = s.y + u * sa + v * ca;
+      const height = 0.12 + rand() * 0.22, width = 0.08 + rand() * 0.08;
+      radius = Math.max(radius, Math.hypot(x, y));
+      for (let cross = 0; cross < 2; cross++) {
+        const angle = cross * Math.PI / 2 + rand() * 0.3, dx = Math.cos(angle) * width, dy = Math.sin(angle) * width;
+        const base = vertices.length / 5;
+        vertices.push(x - dx, y - dy, s.z + 0.03, 0, 0, x + dx, y + dy, s.z + 0.03, 1, 0, x + dx, y + dy, s.z + height, 1, 1, x - dx, y - dy, s.z + height, 0, 1);
+        indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      }
+    }
+  }
+  return new Mesh(context, {
+    vertices: new Float32Array(vertices), indices: new Uint16Array(indices), attributes: [{ name: "position", components: 3 }, { name: "uv", components: 2 }],
+    vertexShader: `in vec3 position; in vec2 uv; out vec2 v_uv; out float v_dist; uniform vec4 u_env; void main(){ vec3 p=position; p.x += sin(u_env.y*1.5+position.x*0.2)*uv.y*0.025; vec4 pe=czm_modelView*vec4(p,1.0); v_dist=length(pe.xyz); v_uv=uv; gl_Position=czm_projection*pe; czm_vertexLogDepth(); }`,
+    fragmentShader: `in vec2 v_uv; in float v_dist; uniform vec4 u_env; void main(){ if(v_dist>240.0 || abs(v_uv.x-0.5) > (1.0-v_uv.y)*0.5) discard; vec3 col=mix(vec3(0.12,0.25,0.07),vec3(0.38,0.52,0.18),v_uv.y); float day=clamp(czm_lightDirectionWC.z*0.5+0.5,0.0,1.0); out_FragColor=vec4(col*max(u_env.x,day),1.0); }`,
+    uniforms: { u_env: () => env }, modelMatrix, localCenter: new Cartesian3(0, 0, 0), radius: radius + 10, mode: "solid",
   });
 }

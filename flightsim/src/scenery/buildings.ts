@@ -177,6 +177,7 @@ interface TileEntry {
 }
 
 export interface BuildingsContext {
+  collisions?: import("@/core/building-collision").BuildingCollisions;
   context: GlContext;
   /** Where the data attribution is shown. */
   creditDisplay: CreditDisplay;
@@ -440,6 +441,7 @@ export class Buildings {
     const xs: number[] = [];
     const ys: number[] = [];
     let built = 0;
+    const solids: import("@/core/building-collision").SolidBuilding[] = [];
     for (const f of chosen) {
       // footprint corners in the local frame, on level ground at the height of the terrain under its middle
       const n = f.ring.length;
@@ -468,6 +470,7 @@ export class Buildings {
       const flip = twice > 0 ? -1 : 1; // counter-clockwise seen from above: outward is to the right of each edge
       const z0 = zBase + f.baseM - 0.5; // sink the foot a little so sloping ground does not show a gap
       const z1 = zBase + f.heightM;
+      solids.push({ polygon: xs.map((x, i): [number, number] => [x, ys[i] ?? 0]), bottom: z0, top: z1, label: "Building" });
       const hash = (Math.abs(Math.round(cx * 31 + cy * 17)) + n * 7) % PALETTE.length;
       const rgb = PALETTE[hash]!;
       const style = ((Math.abs(Math.round(cx * 53 + cy * 29)) + n * 13) % 100) / 100;
@@ -525,11 +528,13 @@ export class Buildings {
       mode: "solid",
     });
     this.ctx.layer.add(tile.mesh);
+    this.ctx.collisions?.register(`tile:${tile.key}`, frame, solids);
     tile.buildings = built;
     tile.state = "ready";
   }
 
   private drop(tile: TileEntry): void {
+    this.ctx.collisions?.remove(`tile:${tile.key}`);
     if (tile.mesh) {
       this.ctx.layer.remove(tile.mesh);
       tile.mesh.destroy();

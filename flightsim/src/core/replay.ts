@@ -1,7 +1,8 @@
 import type { Sim, SimModule } from "./sim";
 import type { ControlState, Environment, SimState } from "./types";
+import type { CrashModule, PartView } from "@/crash";
 
-interface Frame { at: number; state: SimState; controls: ControlState; utcMs: number }
+interface Frame { at: number; state: SimState; controls: ControlState; utcMs: number; parts: readonly PartView[] | null }
 export interface ReplayMoment { at: number; label: string }
 export interface ReplayStatus { active: boolean; playing: boolean; at: number; start: number; end: number; speed: number; moments: ReplayMoment[] }
 const angles = new Set(["headingTrue", "trackTrue", "roll", "pitch", "windDirTrue"]);
@@ -19,17 +20,20 @@ export class FlightReplay implements SimModule {
   playing = false;
   at = 0;
   speed = 1;
+  parts: readonly PartView[] | null = null;
   constructor(private sim: Sim) {
     this.offs.push(sim.events.on("touchdown", () => this.mark("Landing")));
     this.offs.push(sim.events.on("crash", () => this.mark("Impact")));
+    this.offs.push(sim.events.on("liftoff", () => this.mark("Takeoff")));
   }
   get status(): ReplayStatus {
     return { active: this.active, playing: this.playing, at: this.at, start: this.frames[0]?.at ?? 0, end: this.frames.at(-1)?.at ?? 0, speed: this.speed, moments: [...this.moments] };
   }
-  mark(label = "Flight moment") { if (!this.active) this.moments.push({ at: this.clock, label }); }
+  mark(label = "Flight moment") { if (!this.active) { this.moments.push({ at: this.clock, label }); if (this.moments.length > 100) this.moments.shift(); } }
   onSpawn() {
     this.active = this.playing = false;
     this.saved = null;
+    this.parts = null;
     this.frames = [];
     this.moments = [];
     this.clock = this.sample = this.at = 0;
@@ -49,8 +53,8 @@ export class FlightReplay implements SimModule {
     this.sample += dt;
     if (this.sample < 0.1 && this.frames.length) return;
     this.sample = 0;
-    this.frames.push({ at: this.clock, state: structuredClone(sim.state), controls: structuredClone(sim.controls), utcMs: sim.env.utcMs });
-    while (this.frames.length > 6000) this.frames.shift();
+    this.frames.push({ at: this.clock, state: structuredClone(sim.state), controls: structuredClone(sim.controls), utcMs: sim.env.utcMs, parts: structuredClone(sim.module<CrashModule>("crash")?.parts ?? null) });
+    while (this.frames.length > 6000 || (this.frames[0]?.at ?? this.clock) < this.clock - 600) this.frames.shift();
     const start = this.frames[0]?.at ?? 0;
     this.moments = this.moments.filter(m => m.at >= start);
   }
@@ -68,6 +72,7 @@ export class FlightReplay implements SimModule {
   close() {
     const saved = this.saved;
     this.active = this.playing = false;
+    this.parts = null;
     this.saved = null;
     if (!saved) return;
     Object.assign(this.sim.state, saved.state);
@@ -91,6 +96,7 @@ export class FlightReplay implements SimModule {
       target[key] = x + delta * t;
     }
     Object.assign(this.sim.state, state);
+    this.parts = t < 0.5 ? a.parts : b.parts;
     Object.assign(this.sim.controls, structuredClone(t < 0.5 ? a.controls : b.controls));
     this.sim.env.utcMs = a.utcMs + (b.utcMs - a.utcMs) * t;
   }

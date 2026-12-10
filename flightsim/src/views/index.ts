@@ -206,7 +206,8 @@ export function createViews(world: World): ViewsModule {
       const running = !s.paused && !s.spawning && !s.state.crash;
       predictPose(s.state, lead.update(s.state.time, dtReal, s.timeScale, running), pose);
       // after a crash the outside camera looks at the middle of the crash site (wreck and fragments)
-      const site = s.state.crash && modeBeforeCrash ? s.module<CrashModule>("crash")?.focus() : null;
+      const replaying = s.module<{ name: string; active: boolean }>("replay")?.active;
+      const site = !replaying && s.state.crash && modeBeforeCrash ? s.module<CrashModule>("crash")?.focus() : null;
       if (site) {
         camPose.lat = site.lat;
         camPose.lon = site.lon;

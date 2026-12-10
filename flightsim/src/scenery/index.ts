@@ -23,6 +23,8 @@ import { papiMeaning, papiPattern, papiWhiteCount } from "./lights-layout";
 import { BUILD_RADIUS_NM, DISPOSE_RADIUS_NM, RUNWAY_CAP, buildPriority, elevationAngleDeg, lightLevel } from "./lod";
 import { TextureCache } from "./textures";
 import { sockExtension } from "./windsock";
+import { BuildingCollisions, type FlightPoint } from "@/core/building-collision";
+import { visualSpecFor } from "@/views/model-spec";
 
 export type { PapiReport, SceneryApi, SceneryStats } from "./api";
 export { BUILDINGS_ATTRIBUTION, SCENERY_SYNTHETIC_NOTE } from "./api";
@@ -57,6 +59,8 @@ class Scenery implements SceneryApi {
   private readonly solidLayer = new MeshLayer();
   private readonly lightLayer = new MeshLayer();
   private readonly buildings: Buildings;
+  private readonly collisions = new BuildingCollisions();
+  private previousPoints: FlightPoint[] = [];
   private job: { airport: AirportScenery; gen: Generator<void, void, void> } | null = null;
   private sim: Sim | null = null;
   private center: { lat: number; lon: number } | null = null;
@@ -76,6 +80,7 @@ class Scenery implements SceneryApi {
   constructor(private readonly world: World) {
     const context = contextOf(world.scene);
     this.ctx = {
+      collisions: this.collisions,
       context,
       elevation: world.elevation,
       textures: new TextureCache(context),
@@ -92,7 +97,7 @@ class Scenery implements SceneryApi {
     primitives.lowerToBottom(this.surfaceLayer);
     primitives.add(this.solidLayer);
     primitives.add(this.lightLayer);
-    this.buildings = new Buildings({ context, creditDisplay: world.widget.creditDisplay, elevation: world.elevation, layer: this.solidLayer, env: this.ctx.surfaceShared.env });
+    this.buildings = new Buildings({ context, creditDisplay: world.widget.creditDisplay, elevation: world.elevation, layer: this.solidLayer, env: this.ctx.surfaceShared.env, collisions: this.collisions });
     // The shared grain texture is made now (start-up) rather than in the middle of a flight.
     this.ctx.textures.noiseTexture();
   }
@@ -115,6 +120,28 @@ class Scenery implements SceneryApi {
   }
 
   // ------------------------------------------------------------------ SimModule hooks
+
+  private contactPoints(sim: Sim): FlightPoint[] {
+    const s = sim.state, spec = visualSpecFor(sim.aircraft.id);
+    const h = s.headingTrue * D2R, p = s.pitch * D2R, r = s.roll * D2R;
+    const samples: [number, number][] = [[0, 0], [spec.lengthM * 0.45, 0], [-spec.lengthM * 0.4, 0], [0, spec.spanM * 0.48], [0, -spec.spanM * 0.48], [0, spec.spanM * 0.24], [0, -spec.spanM * 0.24]];
+    return samples.map(([nose, left]) => {
+      const forward = nose * Math.cos(p), lateral = left * Math.cos(r);
+      const north = forward * Math.cos(h) + lateral * Math.sin(h), east = forward * Math.sin(h) - lateral * Math.cos(h);
+      return { lat: s.lat + north / 111120, lon: s.lon + east / (111120 * Math.max(0.05, Math.cos(s.lat * D2R))), altMslFt: s.altMslFt + (nose * Math.sin(p) - left * Math.sin(r)) / M_PER_FT };
+    });
+  }
+  preStep(sim: Sim): void { this.previousPoints = this.contactPoints(sim); }
+  postStep(sim: Sim): void {
+    if (sim.state.crash) return;
+    const points = this.contactPoints(sim);
+    for (let i = 0; i < points.length; i++) {
+      const a = this.previousPoints[i], b = points[i];
+      if (!a || !b) continue;
+      const hit = this.collisions.hit(a, b);
+      if (hit) { sim.hitBuilding(hit); break; }
+    }
+  }
 
   onSpawn(sim: Sim, result: SpawnResult): void {
     this.sim = sim;
@@ -170,6 +197,7 @@ class Scenery implements SceneryApi {
     for (const a of this.airports.values()) a.dispose();
     this.airports.clear();
     this.buildings.dispose();
+    this.collisions.clear();
     const primitives = this.world.scene.primitives;
     for (const layer of [this.surfaceLayer, this.solidLayer, this.lightLayer]) {
       if (!primitives.isDestroyed() && primitives.contains(layer)) primitives.remove(layer);

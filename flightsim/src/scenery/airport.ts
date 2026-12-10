@@ -17,7 +17,8 @@ import { buildSurfaceVertices, createSurfaceMesh, type SurfaceShared } from "./r
 import type { TextureCache } from "./textures";
 import { createWindsockMesh, type SockSite, type WindsockShared } from "./windsock";
 import { createAirportBuildingsMesh, type AirportBuildingPlacement } from "./airport-buildings";
-import { createAirportGroundMesh, type GroundStrip } from "./airport-ground";
+import { createAirportGroundMesh, createGrassTuftsMesh, type GroundStrip } from "./airport-ground";
+import type { BuildingCollisions } from "@/core/building-collision";
 
 /** Runways shorter / longer than this are treated as data errors and not drawn. */
 const MIN_RUNWAY_M = 60;
@@ -26,6 +27,7 @@ const MAX_RUNWAY_M = 9000;
 export const MAX_RUNWAYS_PER_AIRPORT = 12;
 
 export interface SceneryContext {
+  collisions?: BuildingCollisions;
   context: GlContext;
   elevation: ElevationService;
   textures: TextureCache;
@@ -79,6 +81,7 @@ export class AirportScenery {
   private windsock: Mesh | null = null;
   private buildings: Mesh | null = null;
   private ground: Mesh | null = null;
+  private grassTufts: Mesh | null = null;
   private built: BuiltRunway[] = [];
   private lightsQuality: Quality | null = null;
 
@@ -465,6 +468,11 @@ export class AirportScenery {
 
     this.buildings = createAirportBuildingsMesh(this.ctx.context, this.modelMatrix, boxes, this.ctx.surfaceShared.env);
     if (this.buildings) this.ctx.solidLayer.add(this.buildings);
+    if (this.buildings) this.ctx.collisions?.register(`airport:${this.index}`, this.frame, boxes.map(b => {
+      const ca = Math.cos(b.angleRad), sa = Math.sin(b.angleRad);
+      const corners: [number, number][] = [[-b.w / 2, -b.d / 2], [b.w / 2, -b.d / 2], [b.w / 2, b.d / 2], [-b.w / 2, b.d / 2]];
+      return { polygon: corners.map(([x, y]): [number, number] => [b.x + x * ca - y * sa, b.y + x * sa + y * ca]), bottom: b.z - 0.6, top: b.z + b.h, label: `${this.ident} airport building` };
+    }));
   }
 
   /** Mowed grass infield, parallel taxiway, connector taxiways with hold-short bars, gate apron, and access road. */
@@ -522,6 +530,8 @@ export class AirportScenery {
 
     this.ground = createAirportGroundMesh(this.ctx.context, this.modelMatrix, strips, this.ctx.surfaceShared.env);
     if (this.ground) this.ctx.surfaceLayer.add(this.ground);
+    this.grassTufts = createGrassTuftsMesh(this.ctx.context, this.modelMatrix, strips, this.ctx.surfaceShared.env);
+    if (this.grassTufts) this.ctx.solidLayer.add(this.grassTufts);
   }
 
   dispose(): void {
@@ -544,6 +554,7 @@ export class AirportScenery {
       this.windsock = null;
     }
     if (this.buildings) {
+      ctx.collisions?.remove(`airport:${this.index}`);
       ctx.solidLayer.remove(this.buildings);
       this.buildings.destroy();
       this.buildings = null;
@@ -553,6 +564,7 @@ export class AirportScenery {
       this.ground.destroy();
       this.ground = null;
     }
+    if (this.grassTufts) { ctx.solidLayer.remove(this.grassTufts); this.grassTufts.destroy(); this.grassTufts = null; }
     this.built = [];
     this.runwayCount = this.lightCount = this.windsockCount = 0;
     this.papis.length = 0;

@@ -32,6 +32,9 @@ export interface VisualSpec {
   propellers: { spin: string; blades: string; disc: string }[];
   /** The model has a node for the retractable landing gear. */
   gearNode: boolean;
+  wheels: V3[];
+  /** Models normalized to tyre level need their visual origin lowered from the physics CG. */
+  tyreOrigin: boolean;
 }
 
 const fromGltf = (p: readonly number[]): V3 => [p[2] ?? 0, p[0] ?? 0, p[1] ?? 0];
@@ -64,6 +67,8 @@ const TRAINER: Omit<VisualSpec, "id"> = {
   lights: Object.fromEntries(Object.entries(TRAINER_META.lights).map(([k, v]) => [k, [...v]])) as Record<LightKey, V3>,
   propellers: [{ spin: "propeller", blades: "propeller_blades", disc: "propeller_disc" }],
   gearNode: false,
+  wheels: Object.values(TRAINER_META.wheels).map(p => [...p]),
+  tyreOrigin: false,
 };
 
 const EXTRA_MODELS: Record<string, { url: string; spanM: number; lengthM: number; eye: V3; props: number; gearNode: boolean }> = {
@@ -79,6 +84,9 @@ const EXTRA_MODELS: Record<string, { url: string; spanM: number; lengthM: number
 };
 
 export function visualSpecFor(id: string): VisualSpec {
+  const aliases: Record<string, string> = { m20m: "be36", c172n: "c172p", c182cargo: "c182", a319: "A320", b737700: "b738" };
+  const alias = aliases[id];
+  if (alias) return { ...visualSpecFor(alias), id };
   const extra = EXTRA_MODELS[id];
   if (extra) {
     const hw = extra.spanM / 2;
@@ -106,6 +114,8 @@ export function visualSpecFor(id: string): VisualSpec {
       },
       propellers: props,
       gearNode: extra.gearNode,
+      wheels: extra.url.includes("DHC6") ? Object.values(FG_MODELS.DHC6.wheels).map(fromGltf) : extra.url.includes("fokker100") ? Object.values(FG_MODELS.fokker100.wheels).map(fromGltf) : extra.url.includes("b738") ? Object.values(FG_MODELS.b738.wheels).map(fromGltf) : extra.url.includes("f15") ? Object.values(FG_MODELS.f15.wheels).map(fromGltf) : [[0, extra.spanM * 0.12, 0], [0, -extra.spanM * 0.12, 0], [extra.lengthM * 0.25, 0, 0]],
+      tyreOrigin: ["da40", "sr22", "be36", "pa34", "be350"].includes(id),
     };
   }
   const m = (FG_MODELS as Record<string, FgModelMeta | undefined>)[id];
@@ -124,5 +134,7 @@ export function visualSpecFor(id: string): VisualSpec {
     lights: lightsFromBounds(m),
     propellers: props,
     gearNode: m.parts.includes("gear_retract"),
+    wheels: Object.values(m.wheels).map(fromGltf),
+    tyreOrigin: false,
   };
 }

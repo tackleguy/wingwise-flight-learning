@@ -142,6 +142,8 @@ export class Sim {
   spawning = false;
 
   private _paused = false;
+  /** Exterior paint selection is visual-only and does not affect flight dynamics. */
+  liveryId = "original";
   private readonly modules: SimModule[] = [];
   private jsb: JsbsimModule | null = null;
   private readonly jsbsimUrl?: string;
@@ -509,6 +511,8 @@ export class Sim {
     s.crash = { reason, timeSec: s.time, cause };
     this.events.emit("crash", s.crash);
   }
+
+  hitBuilding(label: string): void { this.crash(`Collided with ${label}.`, "body-strike"); }
 
   /** Lift-off, touchdown, stall and crash detection. */
   private detect(dt: number): void {

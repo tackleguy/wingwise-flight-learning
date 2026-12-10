@@ -15,6 +15,27 @@
 .replay-controls button, .replay-controls select { background: var(--replay-control); color: var(--replay-text); border-radius: 4px; min-height: 36px; padding: 6px 10px; }
 .replay-controls button:hover { outline: 1px solid var(--replay-accent); }
 .replay-controls input { width: 100%; margin: 12px 0; accent-color: var(--replay-accent); }
+.sim-control { padding: 6px 10px; min-height: 34px; border-radius: 4px; background: var(--replay-control); color: var(--replay-text); font-size: 13px; }
+.sim-control:hover, .sim-control[aria-pressed="true"] { outline: 1px solid var(--replay-accent); }
+.sim-control:disabled { opacity: 0.45; }
+.landing-replay { position: absolute; z-index: 30; right: 16px; top: 270px; }
+.flight-deck { position: absolute; z-index: 15; bottom: 0; left: 0; right: 0; display: grid; grid-template-columns: minmax(220px, 1fr) minmax(260px, 1fr); max-height: 35vh; overflow: auto; border-top: 2px solid var(--replay-border); background: var(--replay-surface); color: var(--replay-text); padding: 8px 12px; gap: 12px; }
+.deck-pfd { max-width: 500px; width: 100%; margin: auto; }
+.deck-pfd svg { width: 100%; max-height: 210px; }
+.deck-pfd text { fill: var(--replay-text); font-family: monospace; font-size: 12px; }
+.deck-sky { fill: #246e9d; } .deck-earth { fill: #695946; }
+.deck-line { stroke: var(--replay-text); stroke-width: 1; fill: none; }
+.deck-reference { stroke: var(--replay-accent); stroke-width: 3; fill: none; }
+.deck-tape { fill: var(--replay-surface); stroke: var(--replay-border); }
+.deck-systems header { display: flex; justify-content: space-between; flex-wrap: wrap; font-size: 12px; gap: 6px; }
+.deck-systems header span { color: var(--replay-accent); }
+.deck-readouts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 10px 0; font-size: 10px; }
+.deck-readouts b { display: block; font-size: 14px; }
+.deck-systems fieldset > label { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.deck-systems input { flex: 1; accent-color: var(--replay-accent); min-width: 60px; }
+.deck-switches { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+.deck-switches select { background: var(--replay-control); padding: 6px; font-size: 12px; }
+@media (max-width: 600px) { .flight-deck { grid-template-columns: 1fr; max-height: 34vh; } .deck-pfd svg { max-height: 130px; } .deck-readouts { padding: 4px 0; } }
 
 html,
 body,
